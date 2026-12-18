@@ -1,0 +1,49 @@
+# Signing keys & local machine credentials (NEVER commit!)
+android/key.properties
+key.properties
+*.p12
+*.jks
+*.keystore
+*.pem
+*.key
+local.properties
+android/local.properties
+
+# Build outputs & binaries
+/build/
+/coverage/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.log
+
+# Flutter / Dart generated files
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+.packages
+.pub-cache/
+.pub/
+.fvm/flutter_sdk
+
+# Gradle & IDE
+android/.gradle/
+android/captures/
+android/gradlew.lock
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Keep Gradle wrapper executable & jar
+!android/gradlew
+!android/gradlew.bat
+!android/gradle/wrapper/gradle-wrapper.jar
+
+# OS junk
+.DS_Store
+Thumbs.db
