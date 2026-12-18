@@ -1,6 +1,7 @@
 package org.mewx.wenku8_flutter.cover_studio
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
 import android.graphics.Bitmap
@@ -75,33 +76,78 @@ class MainActivity : FlutterActivity() {
 
     private fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "pickImage" -> launchPicker(REQ_PICK_IMAGE, "image/*", result)
-            "pickFont" -> launchPicker(REQ_PICK_FONT, "*/*", result)
+            "pickImage" -> launchGalleryPicker(result)
+            "pickFont" -> launchDocumentPicker(REQ_PICK_FONT, "*/*", result)
             "saveToGallery" -> handleSaveToGallery(call, result)
             "shareImage" -> handleShareImage(call, result)
             else -> result.notImplemented()
         }
     }
 
-    private fun launchPicker(requestCode: Int, mimeType: String, result: MethodChannel.Result) {
-        if (pendingPickResult != null) {
-            result.error("busy", "已有正在进行的选择操作", null)
-            return
+    private fun launchGalleryPicker(result: MethodChannel.Result) {
+        val candidates = buildList {
+            // 1. Prefer the OEM System Gallery app (e.g. ColorOS / OPPO 相册)
+            add(
+                Intent(Intent.ACTION_PICK).apply {
+                    setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                },
+            )
+            // 2. Fallback to Android 13+ System Photo Picker
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(
+                    Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                        type = "image/*"
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    },
+                )
+            }
+            // 3. Final fallback to document picker if no gallery is installed
+            add(
+                Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/*"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                },
+            )
         }
+        launchWithFallbacks(REQ_PICK_IMAGE, candidates, "无法打开系统相册", result)
+    }
+
+    private fun launchDocumentPicker(requestCode: Int, mimeType: String, result: MethodChannel.Result) {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = mimeType
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+        launchWithFallbacks(requestCode, listOf(intent), "无法打开系统文件选择器", result)
+    }
+
+    private fun launchWithFallbacks(
+        requestCode: Int,
+        intents: List<Intent>,
+        errorMessage: String,
+        result: MethodChannel.Result,
+    ) {
+        if (pendingPickResult != null) {
+            result.error("busy", "已有正在进行的选择操作", null)
+            return
+        }
         pendingPickResult = result
         pendingPickType = requestCode
-        try {
-            startActivityForResult(intent, requestCode)
-        } catch (_: Throwable) {
-            pendingPickResult = null
-            pendingPickType = 0
-            result.error("picker", "无法打开系统文件选择器", null)
+        for (intent in intents) {
+            try {
+                startActivityForResult(intent, requestCode)
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Try next fallback
+            } catch (_: Throwable) {
+                // Try next fallback
+            }
         }
+        pendingPickResult = null
+        pendingPickType = 0
+        result.error("picker", errorMessage, null)
     }
 
     @Deprecated("Deprecated in Java")
@@ -111,7 +157,11 @@ class MainActivity : FlutterActivity() {
             pendingPickResult = null
             pendingPickType = 0
             if (pending == null) return
-            val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
+            val uri = if (resultCode == Activity.RESULT_OK) {
+                data?.data ?: data?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+            } else {
+                null
+            }
             if (uri == null) {
                 pending.success(null)
                 return

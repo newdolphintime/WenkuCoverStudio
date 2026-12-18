@@ -31,6 +31,7 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
   List<SavedCoverPreset> _presets = const [];
   int _tab = 0;
   bool _exporting = false;
+  bool _inspectorCollapsed = false;
 
   // Text controllers synced with CoverState
   late final TextEditingController _titleCtrl;
@@ -102,6 +103,8 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
   void _toast(String msg) {
     if (!mounted) return;
     final p = StudioPalette.of(context);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isWide = screenWidth >= 600;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -111,7 +114,8 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          margin: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+          width: isWide ? math.min(420.0, screenWidth - 48.0) : null,
+          margin: isWide ? null : const EdgeInsets.fromLTRB(18, 0, 18, 16),
           duration: const Duration(milliseconds: 2200),
           content: Text(
             msg,
@@ -263,62 +267,86 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                for (final r in kCoverRatios)
-                  Builder(
-                    builder: (_) {
-                      final selected = r.id == _state.ratioId;
-                      final (w, h) = r.sizeFor(_state.quality);
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 7),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            _update(_state.applyRatio(r.id, _state.quality));
-                            setModal(() {});
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 11,
-                            ),
-                            decoration: BoxDecoration(
-                              color: selected ? p.accent : p.surface,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: selected ? p.accent : p.outline,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Text(
-                                  r.label,
-                                  style: TextStyle(
-                                    color: selected ? p.accentFg : p.ink,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w600,
+                LayoutBuilder(
+                  builder: (_, constraints) {
+                    final twoCol = constraints.maxWidth >= 420;
+                    final tileWidth = twoCol
+                        ? (constraints.maxWidth - 8) / 2
+                        : constraints.maxWidth;
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final r in kCoverRatios)
+                          Builder(
+                            builder: (_) {
+                              final selected = r.id == _state.ratioId;
+                              final (w, h) = r.sizeFor(_state.quality);
+                              return SizedBox(
+                                width: tileWidth,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    _update(
+                                      _state.applyRatio(r.id, _state.quality),
+                                    );
+                                    setModal(() {});
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 13,
+                                      vertical: 11,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selected ? p.accent : p.surface,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: selected ? p.accent : p.outline,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            r.label,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: selected
+                                                  ? p.accentFg
+                                                  : p.ink,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          '$w×$h',
+                                          style: TextStyle(
+                                            color: selected
+                                                ? p.accentFg.withValues(
+                                                    alpha: 0.8,
+                                                  )
+                                                : p.muted,
+                                            fontSize: 11.5,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                                const Spacer(),
-                                Text(
-                                  '$w × $h px',
-                                  style: TextStyle(
-                                    color: selected
-                                        ? p.accentFg.withValues(alpha: 0.8)
-                                        : p.muted,
-                                    fontSize: 12,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
-                        ),
-                      );
-                    },
-                  ),
+                      ],
+                    );
+                  },
+                ),
               ],
             );
           },
@@ -515,132 +543,297 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
   @override
   Widget build(BuildContext context) {
     final p = StudioPalette.of(context);
-    final topPad = MediaQuery.of(context).padding.top;
-    final botPad = MediaQuery.of(context).padding.bottom;
+    final media = MediaQuery.of(context);
 
     return Scaffold(
       backgroundColor: p.canvas,
       resizeToAvoidBottomInset: false,
-      body: Column(
-        children: [
-          // Upper Liquid Glass Top Bar + Live Cover Stage
-          Container(
-            padding: EdgeInsets.only(top: topPad),
-            decoration: BoxDecoration(
-              color: p.stage,
-              border: Border(bottom: BorderSide(color: p.outline, width: 0.7)),
-            ),
-            child: Column(
+      body: LayoutBuilder(
+        builder: (ctx, constraints) {
+          final vp = _StudioViewport(
+            width: constraints.maxWidth,
+            height: constraints.maxHeight,
+            padding: media.padding,
+            viewInsets: media.viewInsets,
+          );
+
+          if (vp.useSplitLayout) {
+            final inspectorW = vp.splitInspectorWidth;
+            return Column(
               children: [
-                _buildTopBar(p),
-                _buildStage(p),
-              ],
-            ),
-          ),
-          // Lower 4-Tab Liquid Glass Inspector
-          Expanded(
-            child: Container(
-              color: p.canvas,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-                    child: StudioGlassSegments<int>(
-                      value: _tab,
-                      items: const [
-                        (0, '版式配色'),
-                        (1, '文案字体'),
-                        (2, '图片光影'),
-                        (3, '装帧预设'),
-                      ],
-                      onChanged: (next) => setState(() => _tab = next),
+                Container(
+                  padding: EdgeInsets.only(top: vp.padding.top),
+                  decoration: BoxDecoration(
+                    color: p.stage,
+                    border: Border(
+                      bottom: BorderSide(color: p.outline, width: 0.7),
                     ),
                   ),
-                  Expanded(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 180),
-                      child: ListView(
-                        key: ValueKey(_tab),
-                        physics: const BouncingScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(14, 4, 14, botPad + 22),
-                        children: switch (_tab) {
-                          0 => _buildLayoutColorTab(p),
-                          1 => _buildTextFontTab(p),
-                          2 => _buildImageLightTab(p),
-                          _ => _buildBindingPresetTab(p),
-                        },
+                  child: _buildTopBar(p, vp),
+                ),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Expanded(child: _buildStage(p, vp)),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        width: _inspectorCollapsed ? 0 : inspectorW,
+                        child: ClipRect(
+                          child: OverflowBox(
+                            alignment: Alignment.centerLeft,
+                            minWidth: inspectorW,
+                            maxWidth: inspectorW,
+                            child: Container(
+                              width: inspectorW,
+                              decoration: BoxDecoration(
+                                color: p.canvas,
+                                border: Border(
+                                  left: BorderSide(
+                                    color: p.outline,
+                                    width: 0.8,
+                                  ),
+                                ),
+                              ),
+                              child: _buildInspector(p, vp),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
+              ],
+            );
+          }
+
+          return Column(
+            children: [
+              // Upper Liquid Glass Top Bar + Live Cover Stage
+              Container(
+                padding: EdgeInsets.only(top: vp.padding.top),
+                decoration: BoxDecoration(
+                  color: p.stage,
+                  border: Border(
+                    bottom: BorderSide(color: p.outline, width: 0.7),
+                  ),
+                ),
+                child: Column(
+                  children: [_buildTopBar(p, vp), _buildStage(p, vp)],
+                ),
               ),
-            ),
-          ),
-        ],
+              // Lower 4-Tab Liquid Glass Inspector
+              Expanded(
+                child: Container(
+                  color: p.canvas,
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: vp.isTabletPortrait ? 880 : double.infinity,
+                    ),
+                    child: _buildInspector(p, vp),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildTopBar(StudioPalette p) {
+  Widget _buildInspector(StudioPalette p, _StudioViewport vp) {
+    final hPad = vp.isTabletPortrait ? 20.0 : 14.0;
+    final leftPad = vp.useSplitLayout ? 14.0 : math.max(hPad, vp.padding.left);
+    final rightPad = vp.useSplitLayout
+        ? math.max(14.0, vp.padding.right + 10.0)
+        : math.max(hPad, vp.padding.right);
+    final bottomPad = math.max(vp.padding.bottom, vp.viewInsets.bottom) + 22.0;
+
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(leftPad, 10, rightPad, 8),
+          child: StudioGlassSegments<int>(
+            value: _tab,
+            height: vp.isTablet ? 40 : 38,
+            items: const [
+              (0, '版式配色'),
+              (1, '文案字体'),
+              (2, '图片光影'),
+              (3, '装帧预设'),
+            ],
+            onChanged: (next) => setState(() => _tab = next),
+          ),
+        ),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            child: ListView(
+              key: ValueKey(_tab),
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(leftPad, 4, rightPad, bottomPad),
+              children: switch (_tab) {
+                0 => _buildLayoutColorTab(p, vp),
+                1 => _buildTextFontTab(p, vp),
+                2 => _buildImageLightTab(p, vp),
+                _ => _buildBindingPresetTab(p, vp),
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTopBar(StudioPalette p, _StudioViewport vp) {
+    final isWideBar = vp.width >= 600;
+    final showTextActions = vp.width >= 820;
+    final baseHPad = vp.isTablet ? 20.0 : 14.0;
+    final leftPad = math.max(baseHPad, vp.padding.left + 10.0);
+    final rightPad = math.max(baseHPad, vp.padding.right + 10.0);
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+      padding: EdgeInsets.fromLTRB(
+        leftPad,
+        vp.useSplitLayout ? 8 : 8,
+        rightPad,
+        vp.useSplitLayout ? 8 : 6,
+      ),
       child: Row(
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: Image.asset(
               'assets/branding/app-icon.png',
-              width: 30,
-              height: 30,
+              width: isWideBar ? 32 : 30,
+              height: isWideBar ? 32 : 30,
               fit: BoxFit.cover,
             ),
           ),
           const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '墨页封面',
-                  style: TextStyle(
-                    color: p.ink,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-                GestureDetector(
-                  onTap: _openRatioSheet,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _state.ratioTag,
-                        style: TextStyle(
-                          color: p.muted,
-                          fontSize: 11,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 14,
-                        color: p.muted,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+          if (isWideBar) ...[
+            Text(
+              '墨页封面',
+              style: TextStyle(
+                color: p.ink,
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.3,
+              ),
             ),
-          ),
-          StudioGlassIconButton(
-            icon: Icons.auto_awesome_rounded,
-            tooltip: '随机灵感',
-            onTap: () {
-              _update(_state.randomize(_rng));
-              _toast('已生成一组新的版式与配色灵感');
-            },
-          ),
+            const SizedBox(width: 10),
+            StudioGlassPill(
+              onTap: _openRatioSheet,
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.aspect_ratio_rounded, size: 14),
+                  const SizedBox(width: 5),
+                  Text(
+                    _state.ratioTag,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.keyboard_arrow_down_rounded, size: 15),
+                ],
+              ),
+            ),
+            const Spacer(),
+          ] else
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '墨页封面',
+                    style: TextStyle(
+                      color: p.ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: _openRatioSheet,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _state.ratioTag,
+                          style: TextStyle(
+                            color: p.muted,
+                            fontSize: 11,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 14,
+                          color: p.muted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (vp.useSplitLayout) ...[
+            StudioGlassPill(
+              onTap: () =>
+                  setState(() => _inspectorCollapsed = !_inspectorCollapsed),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _inspectorCollapsed
+                        ? Icons.view_sidebar_rounded
+                        : Icons.fullscreen_rounded,
+                    size: 16,
+                  ),
+                  if (showTextActions) ...[
+                    const SizedBox(width: 5),
+                    Text(
+                      _inspectorCollapsed ? '展开面板' : '专注预览',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          if (showTextActions)
+            StudioGlassPill(
+              onTap: () {
+                _update(_state.randomize(_rng));
+                _toast('已生成一组新的版式与配色灵感');
+              },
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.auto_awesome_rounded, size: 16),
+                  SizedBox(width: 5),
+                  Text('随机灵感', style: TextStyle(fontSize: 12)),
+                ],
+              ),
+            )
+          else
+            StudioGlassIconButton(
+              icon: Icons.auto_awesome_rounded,
+              tooltip: '随机灵感',
+              onTap: () {
+                _update(_state.randomize(_rng));
+                _toast('已生成一组新的版式与配色灵感');
+              },
+            ),
           const SizedBox(width: 7),
           StudioGlassIconButton(
             icon: widget.isDarkMode
@@ -653,7 +846,10 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
           StudioGlassPill(
             highlighted: true,
             onTap: _exporting ? null : _openExportSheet,
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+            padding: EdgeInsets.symmetric(
+              horizontal: showTextActions ? 15 : 13,
+              vertical: 9,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -669,7 +865,9 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
                 else
                   const Icon(Icons.download_rounded, size: 16),
                 const SizedBox(width: 5),
-                Text(_exporting ? '渲染中' : '导出'),
+                Text(
+                  _exporting ? '渲染中' : (showTextActions ? '导出封面' : '导出'),
+                ),
               ],
             ),
           ),
@@ -678,278 +876,426 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
     );
   }
 
-  Widget _buildStage(StudioPalette p) {
-    final stageHeight =
-        (MediaQuery.of(context).size.height * 0.37).clamp(240.0, 350.0);
+  Widget _buildStage(StudioPalette p, _StudioViewport vp) {
     final aspect = _state.width / _state.height;
+    final hasPhotoTransform =
+        _photo != null &&
+        (_state.imgScale != 100 || _state.imgX != 0 || _state.imgY != 0);
+    final leftSafe = vp.padding.left;
+    final rightSafe = vp.useSplitLayout && !_inspectorCollapsed
+        ? 0.0
+        : vp.padding.right;
 
-    return SizedBox(
-      height: stageHeight,
-      width: double.infinity,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Subtle gallery radial glow behind book
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0, -0.05),
-                  radius: 0.78,
-                  colors: [
-                    p.isDark
-                        ? const Color(0xFF1A1C22)
-                        : const Color(0xFFFFFFFF),
-                    p.stage,
-                  ],
+    final canvasPadding = vp.useSplitLayout
+        ? EdgeInsets.fromLTRB(
+            leftSafe + (vp.isTablet ? 34 : 18),
+            vp.isTablet ? 22 : 12,
+            rightSafe + (vp.isTablet ? 34 : 18),
+            10,
+          )
+        : EdgeInsets.fromLTRB(
+            leftSafe + (vp.isTablet ? 36 : 26),
+            vp.isTablet ? 14 : 10,
+            rightSafe + (vp.isTablet ? 36 : 26),
+            8,
+          );
+
+    final hudPadding = EdgeInsets.fromLTRB(
+      math.max(vp.isTablet ? 20.0 : 14.0, leftSafe + 10.0),
+      2,
+      math.max(vp.isTablet ? 20.0 : 14.0, rightSafe + 10.0),
+      vp.useSplitLayout ? math.max(vp.padding.bottom, 14.0) : 10.0,
+    );
+
+    final stageContent = Stack(
+      alignment: Alignment.center,
+      children: [
+        // Subtle gallery radial glow behind book
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(0, -0.06),
+                radius: 0.78,
+                colors: [
+                  p.isDark
+                      ? const Color(0xFF1A1C22)
+                      : const Color(0xFFFFFFFF),
+                  p.stage,
+                ],
+              ),
+            ),
+          ),
+        ),
+        Column(
+          children: [
+            // Live Book Canvas (never overlapped by bottom HUD pills)
+            Expanded(
+              child: Padding(
+                padding: canvasPadding,
+                child: LayoutBuilder(
+                  builder: (ctx, box) {
+                    var drawH = box.maxHeight;
+                    var drawW = drawH * aspect;
+                    if (drawW > box.maxWidth) {
+                      drawW = box.maxWidth;
+                      drawH = drawW / aspect;
+                    }
+                    return Center(
+                      child: GestureDetector(
+                        onScaleStart: _photo == null
+                            ? null
+                            : (d) {
+                                _gestureStartScale = _state.imgScale;
+                                _gestureStartX = _state.imgX;
+                                _gestureStartY = _state.imgY;
+                                _gestureFocal = d.localFocalPoint;
+                              },
+                        onScaleUpdate: _photo == null
+                            ? null
+                            : (d) {
+                                final dx =
+                                    (d.localFocalPoint.dx - _gestureFocal.dx) /
+                                    math.max(1, drawW) *
+                                    180;
+                                final dy =
+                                    (d.localFocalPoint.dy - _gestureFocal.dy) /
+                                    math.max(1, drawH) *
+                                    180;
+                                final nextScale =
+                                    (_gestureStartScale * d.scale).clamp(
+                                      60.0,
+                                      260.0,
+                                    );
+                                _update(
+                                  _state.copyWith(
+                                    imgScale: nextScale,
+                                    imgX: (_gestureStartX + dx).clamp(
+                                      -100.0,
+                                      100.0,
+                                    ),
+                                    imgY: (_gestureStartY + dy).clamp(
+                                      -100.0,
+                                      100.0,
+                                    ),
+                                  ),
+                                );
+                              },
+                        child: _BookFrame(
+                          width: drawW,
+                          height: drawH,
+                          mockup3d: _state.mockup3d,
+                          isDark: p.isDark,
+                          child: CustomPaint(
+                            size: Size(drawW, drawH),
+                            painter: CoverStudioPainter(
+                              state: _state,
+                              fonts: _allFonts,
+                              photo: _photo,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
-          ),
-          // Live Book Canvas
-          Padding(
-            padding: const EdgeInsets.fromLTRB(26, 8, 26, 20),
-            child: LayoutBuilder(
-              builder: (ctx, box) {
-                var drawH = box.maxHeight;
-                var drawW = drawH * aspect;
-                if (drawW > box.maxWidth) {
-                  drawW = box.maxWidth;
-                  drawH = drawW / aspect;
-                }
-                return GestureDetector(
-                  onScaleStart: _photo == null
-                      ? null
-                      : (d) {
-                          _gestureStartScale = _state.imgScale;
-                          _gestureStartX = _state.imgX;
-                          _gestureStartY = _state.imgY;
-                          _gestureFocal = d.localFocalPoint;
-                        },
-                  onScaleUpdate: _photo == null
-                      ? null
-                      : (d) {
-                          final dx =
-                              (d.localFocalPoint.dx - _gestureFocal.dx) /
-                              math.max(1, drawW) *
-                              180;
-                          final dy =
-                              (d.localFocalPoint.dy - _gestureFocal.dy) /
-                              math.max(1, drawH) *
-                              180;
-                          final nextScale =
-                              (_gestureStartScale * d.scale).clamp(60.0, 260.0);
-                          _update(
-                            _state.copyWith(
-                              imgScale: nextScale,
-                              imgX: (_gestureStartX + dx).clamp(-100.0, 100.0),
-                              imgY: (_gestureStartY + dy).clamp(-100.0, 100.0),
-                            ),
-                          );
-                        },
-                  child: _BookFrame(
-                    width: drawW,
-                    height: drawH,
-                    mockup3d: _state.mockup3d,
-                    isDark: p.isDark,
-                    child: CustomPaint(
-                      size: Size(drawW, drawH),
-                      painter: CoverStudioPainter(
-                        state: _state,
-                        fonts: _allFonts,
-                        photo: _photo,
-                      ),
+            // Dedicated Bottom Stage HUD
+            Padding(
+              padding: hudPadding,
+              child: Row(
+                children: [
+                  StudioGlassPill(
+                    onTap: () =>
+                        _update(_state.copyWith(mockup3d: !_state.mockup3d)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _state.mockup3d
+                              ? Icons.menu_book_rounded
+                              : Icons.crop_portrait_rounded,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          _state.mockup3d ? '精装 3D' : '平面画布',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-          // Bottom-left: 3D Book vs Flat Canvas Toggle
-          Positioned(
-            left: 14,
-            bottom: 10,
-            child: StudioGlassPill(
-              onTap: () => _update(_state.copyWith(mockup3d: !_state.mockup3d)),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _state.mockup3d
-                        ? Icons.menu_book_rounded
-                        : Icons.crop_portrait_rounded,
-                    size: 14,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    _state.mockup3d ? '精装 3D' : '平面画布',
-                    style: const TextStyle(fontSize: 11.5),
+                  if (vp.isTablet && _photo != null) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '单指拖拽构图 · 双指缩放',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: p.muted, fontSize: 11.5),
+                      ),
+                    ),
+                  ] else
+                    const Spacer(),
+                  if (hasPhotoTransform) ...[
+                    StudioGlassPill(
+                      onTap: () => _update(
+                        _state.copyWith(imgScale: 100, imgX: 0, imgY: 0),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.center_focus_strong_rounded, size: 14),
+                          SizedBox(width: 4),
+                          Text('归位', style: TextStyle(fontSize: 11.5)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                  ],
+                  StudioGlassPill(
+                    onTap: _pickPhoto,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _photo == null
+                              ? Icons.add_photo_alternate_outlined
+                              : Icons.swap_horiz_rounded,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          _photo == null ? '加配图' : '换配图',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-          // Bottom-right: Quick Pick / Replace Photo
-          Positioned(
-            right: 14,
-            bottom: 10,
-            child: StudioGlassPill(
-              onTap: _pickPhoto,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _photo == null
-                        ? Icons.add_photo_alternate_outlined
-                        : Icons.swap_horiz_rounded,
-                    size: 14,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    _photo == null ? '加配图' : '换配图',
-                    style: const TextStyle(fontSize: 11.5),
-                  ),
-                ],
-              ),
+          ],
+        ),
+      ],
+    );
+
+    if (vp.useSplitLayout) {
+      return SizedBox.expand(child: stageContent);
+    }
+    return SizedBox(
+      height: vp.portraitStageHeight,
+      width: double.infinity,
+      child: stageContent,
+    );
+  }
+
+  Widget _buildAdaptiveSliderGrid(List<Widget> sliders) {
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        if (constraints.maxWidth < 520) {
+          return Column(children: sliders);
+        }
+        final rows = <Widget>[];
+        for (var i = 0; i < sliders.length; i += 2) {
+          rows.add(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: sliders[i]),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: i + 1 < sliders.length
+                      ? sliders[i + 1]
+                      : const SizedBox.shrink(),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
+          );
+        }
+        return Column(children: rows);
+      },
     );
   }
 
   // =========================================================================
   // Tab 1: 版式与配色
   // =========================================================================
-  List<Widget> _buildLayoutColorTab(StudioPalette p) {
+  List<Widget> _buildLayoutColorTab(StudioPalette p, _StudioViewport vp) {
+    Widget buildTemplateCard(CoverTemplate tpl, {double? width}) {
+      final selected = tpl.id == _state.template;
+      final defPal = kCoverPalettes.firstWhere(
+        (pal) => pal.id == tpl.defaults.palette,
+        orElse: () => kCoverPalettes.first,
+      );
+      return GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          _update(_state.applyTemplate(tpl));
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: width,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: selected ? p.accent : p.raised,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? p.accent : p.outline,
+              width: selected ? 1.4 : 0.8,
+            ),
+          ),
+          child: Column(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox.expand(
+                    child: TemplateMiniPreview(
+                      template: tpl,
+                      palette: defPal,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                tpl.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: selected ? p.accentFg : p.ink,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return [
       StudioSectionCard(
         title: '出版级版式模板（${kCoverTemplates.length} 款）',
-        child: SizedBox(
-          height: 118,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: kCoverTemplates.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (ctx, i) {
-              final tpl = kCoverTemplates[i];
-              final selected = tpl.id == _state.template;
-              final defPal = kCoverPalettes.firstWhere(
-                (pal) => pal.id == tpl.defaults.palette,
-                orElse: () => kCoverPalettes.first,
-              );
-              return GestureDetector(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  _update(_state.applyTemplate(tpl));
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  width: 82,
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: selected ? p.accent : p.raised,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: selected ? p.accent : p.outline,
-                      width: selected ? 1.4 : 0.8,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: SizedBox.expand(
-                            child: TemplateMiniPreview(
-                              template: tpl,
-                              palette: defPal,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        tpl.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: selected ? p.accentFg : p.ink,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
+        child: LayoutBuilder(
+          builder: (_, constraints) {
+            if (constraints.maxWidth >= 520) {
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: kCoverTemplates.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 5,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.72,
                 ),
+                itemBuilder: (_, i) => buildTemplateCard(kCoverTemplates[i]),
               );
-            },
-          ),
+            }
+            return SizedBox(
+              height: vp.isTablet ? 126 : 118,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                itemCount: kCoverTemplates.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (_, i) => buildTemplateCard(
+                  kCoverTemplates[i],
+                  width: vp.isTablet ? 86 : 82,
+                ),
+              ),
+            );
+          },
         ),
       ),
       StudioSectionCard(
         title: '大师色板（12 组出版配色）',
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final pal in kCoverPalettes)
-              GestureDetector(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  _update(_state.applyPalette(pal));
-                },
-                child: Container(
-                  width: (MediaQuery.of(context).size.width - 74) / 3,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.raised,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _state.bg.toARGB32() == pal.bg.toARGB32() &&
-                              _state.accent.toARGB32() == pal.accent.toARGB32()
-                          ? p.ink
-                          : p.outline,
-                      width: _state.bg.toARGB32() == pal.bg.toARGB32() &&
-                              _state.accent.toARGB32() == pal.accent.toARGB32()
-                          ? 1.5
-                          : 0.8,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          _swatchDot(pal.bg, p),
-                          const SizedBox(width: 4),
-                          _swatchDot(pal.text, p),
-                          const SizedBox(width: 4),
-                          _swatchDot(pal.accent, p),
-                        ],
+        child: LayoutBuilder(
+          builder: (_, constraints) {
+            final cols = constraints.maxWidth >= 540
+                ? 4
+                : (constraints.maxWidth >= 260 ? 3 : 2);
+            final spacing = 8.0;
+            final itemWidth =
+                (constraints.maxWidth - (cols - 1) * spacing) / cols;
+            return Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: [
+                for (final pal in kCoverPalettes)
+                  GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      _update(_state.applyPalette(pal));
+                    },
+                    child: Container(
+                      width: itemWidth,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 8,
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        pal.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: p.ink,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
+                      decoration: BoxDecoration(
+                        color: p.raised,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _state.bg.toARGB32() == pal.bg.toARGB32() &&
+                                  _state.accent.toARGB32() ==
+                                      pal.accent.toARGB32()
+                              ? p.ink
+                              : p.outline,
+                          width: _state.bg.toARGB32() == pal.bg.toARGB32() &&
+                                  _state.accent.toARGB32() ==
+                                      pal.accent.toARGB32()
+                              ? 1.5
+                              : 0.8,
                         ),
                       ),
-                    ],
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              _swatchDot(pal.bg, p),
+                              const SizedBox(width: 4),
+                              _swatchDot(pal.text, p),
+                              const SizedBox(width: 4),
+                              _swatchDot(pal.accent, p),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            pal.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: p.ink,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ),
-          ],
+              ],
+            );
+          },
         ),
       ),
       StudioSectionCard(
@@ -966,45 +1312,52 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
               onChanged: (v) => _update(_state.copyWith(bgMode: v)),
             ),
             const SizedBox(height: 12),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 2,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 3.1,
-              children: [
-                StudioColorCell(
-                  label: '背景主色',
-                  color: _state.bg,
-                  onChanged: (c) => _update(_state.copyWith(bg: c)),
-                ),
-                StudioColorCell(
-                  label: '渐变副色',
-                  color: _state.bg2,
-                  onChanged: (c) => _update(_state.copyWith(bg2: c)),
-                ),
-                StudioColorCell(
-                  label: '主文字色',
-                  color: _state.text,
-                  onChanged: (c) => _update(_state.copyWith(text: c)),
-                ),
-                StudioColorCell(
-                  label: '辅助字色',
-                  color: _state.subtext,
-                  onChanged: (c) => _update(_state.copyWith(subtext: c)),
-                ),
-                StudioColorCell(
-                  label: '强调点缀',
-                  color: _state.accent,
-                  onChanged: (c) => _update(_state.copyWith(accent: c)),
-                ),
-                StudioColorCell(
-                  label: '腰封色块',
-                  color: _state.bandBg,
-                  onChanged: (c) => _update(_state.copyWith(bandBg: c)),
-                ),
-              ],
+            LayoutBuilder(
+              builder: (_, constraints) {
+                final cols = constraints.maxWidth >= 500 ? 3 : 2;
+                return GridView(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    mainAxisExtent: 54,
+                  ),
+                  children: [
+                    StudioColorCell(
+                      label: '背景主色',
+                      color: _state.bg,
+                      onChanged: (c) => _update(_state.copyWith(bg: c)),
+                    ),
+                    StudioColorCell(
+                      label: '渐变副色',
+                      color: _state.bg2,
+                      onChanged: (c) => _update(_state.copyWith(bg2: c)),
+                    ),
+                    StudioColorCell(
+                      label: '主文字色',
+                      color: _state.text,
+                      onChanged: (c) => _update(_state.copyWith(text: c)),
+                    ),
+                    StudioColorCell(
+                      label: '辅助字色',
+                      color: _state.subtext,
+                      onChanged: (c) => _update(_state.copyWith(subtext: c)),
+                    ),
+                    StudioColorCell(
+                      label: '强调点缀',
+                      color: _state.accent,
+                      onChanged: (c) => _update(_state.copyWith(accent: c)),
+                    ),
+                    StudioColorCell(
+                      label: '腰封色块',
+                      color: _state.bandBg,
+                      onChanged: (c) => _update(_state.copyWith(bandBg: c)),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ),
@@ -1056,7 +1409,7 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
   // =========================================================================
   // Tab 2: 文案与字体
   // =========================================================================
-  List<Widget> _buildTextFontTab(StudioPalette p) {
+  List<Widget> _buildTextFontTab(StudioPalette p, _StudioViewport vp) {
     Widget field({
       required String label,
       required TextEditingController controller,
@@ -1102,44 +1455,73 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
     return [
       StudioSectionCard(
         title: '封面文案',
-        child: Column(
-          children: [
-            field(
-              label: '主书名（支持换行）',
-              controller: _titleCtrl,
-              maxLines: 2,
-              onChanged: (v) => _update(_state.copyWith(title: v)),
-            ),
-            field(
-              label: '副标题',
-              controller: _subtitleCtrl,
-              onChanged: (v) => _update(_state.copyWith(subtitle: v)),
-            ),
-            Row(
+        child: LayoutBuilder(
+          builder: (_, constraints) {
+            final twoCol = constraints.maxWidth >= 520;
+            return Column(
               children: [
-                Expanded(
-                  child: field(
-                    label: '作者',
-                    controller: _authorCtrl,
-                    onChanged: (v) => _update(_state.copyWith(author: v)),
-                  ),
+                field(
+                  label: '主书名（支持换行）',
+                  controller: _titleCtrl,
+                  maxLines: 2,
+                  onChanged: (v) => _update(_state.copyWith(title: v)),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: field(
-                    label: '丛书 / 卷标',
-                    controller: _seriesCtrl,
-                    onChanged: (v) => _update(_state.copyWith(series: v)),
+                if (twoCol)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: field(
+                          label: '副标题',
+                          controller: _subtitleCtrl,
+                          onChanged: (v) =>
+                              _update(_state.copyWith(subtitle: v)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: field(
+                          label: '出版社 / 落款',
+                          controller: _publisherCtrl,
+                          onChanged: (v) =>
+                              _update(_state.copyWith(publisher: v)),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  field(
+                    label: '副标题',
+                    controller: _subtitleCtrl,
+                    onChanged: (v) => _update(_state.copyWith(subtitle: v)),
                   ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: field(
+                        label: '作者',
+                        controller: _authorCtrl,
+                        onChanged: (v) => _update(_state.copyWith(author: v)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: field(
+                        label: '丛书 / 卷标',
+                        controller: _seriesCtrl,
+                        onChanged: (v) => _update(_state.copyWith(series: v)),
+                      ),
+                    ),
+                  ],
                 ),
+                if (!twoCol)
+                  field(
+                    label: '出版社 / 落款',
+                    controller: _publisherCtrl,
+                    onChanged: (v) => _update(_state.copyWith(publisher: v)),
+                  ),
               ],
-            ),
-            field(
-              label: '出版社 / 落款',
-              controller: _publisherCtrl,
-              onChanged: (v) => _update(_state.copyWith(publisher: v)),
-            ),
-          ],
+            );
+          },
         ),
       ),
       StudioSectionCard(
@@ -1266,58 +1648,56 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
           ),
           child: Text('重置', style: TextStyle(color: p.muted, fontSize: 12)),
         ),
-        child: Column(
-          children: [
-            StudioSliderRow(
-              label: '主标题字号',
-              valueText: '${_state.titleSize.round()} px',
-              value: _state.titleSize,
-              min: 44,
-              max: 240,
-              onChanged: (v) => _update(_state.copyWith(titleSize: v)),
-            ),
-            StudioSliderRow(
-              label: '副标题字号',
-              valueText: '${_state.subSize.round()} px',
-              value: _state.subSize,
-              min: 16,
-              max: 72,
-              onChanged: (v) => _update(_state.copyWith(subSize: v)),
-            ),
-            StudioSliderRow(
-              label: '字符间距',
-              valueText: '${_state.letterSpacing.round()} px',
-              value: _state.letterSpacing,
-              min: -8,
-              max: 60,
-              onChanged: (v) => _update(_state.copyWith(letterSpacing: v)),
-            ),
-            StudioSliderRow(
-              label: '行高比例',
-              valueText: _state.lineHeight.toStringAsFixed(2),
-              value: _state.lineHeight,
-              min: 0.9,
-              max: 2.0,
-              onChanged: (v) => _update(_state.copyWith(lineHeight: v)),
-            ),
-            StudioSliderRow(
-              label: '标题水平偏移',
-              valueText: '${_state.offsetX.round()}%',
-              value: _state.offsetX,
-              min: -45,
-              max: 45,
-              onChanged: (v) => _update(_state.copyWith(offsetX: v)),
-            ),
-            StudioSliderRow(
-              label: '标题垂直偏移',
-              valueText: '${_state.offsetY.round()}%',
-              value: _state.offsetY,
-              min: -45,
-              max: 45,
-              onChanged: (v) => _update(_state.copyWith(offsetY: v)),
-            ),
-          ],
-        ),
+        child: _buildAdaptiveSliderGrid([
+          StudioSliderRow(
+            label: '主标题字号',
+            valueText: '${_state.titleSize.round()} px',
+            value: _state.titleSize,
+            min: 44,
+            max: 240,
+            onChanged: (v) => _update(_state.copyWith(titleSize: v)),
+          ),
+          StudioSliderRow(
+            label: '副标题字号',
+            valueText: '${_state.subSize.round()} px',
+            value: _state.subSize,
+            min: 16,
+            max: 72,
+            onChanged: (v) => _update(_state.copyWith(subSize: v)),
+          ),
+          StudioSliderRow(
+            label: '字符间距',
+            valueText: '${_state.letterSpacing.round()} px',
+            value: _state.letterSpacing,
+            min: -8,
+            max: 60,
+            onChanged: (v) => _update(_state.copyWith(letterSpacing: v)),
+          ),
+          StudioSliderRow(
+            label: '行高比例',
+            valueText: _state.lineHeight.toStringAsFixed(2),
+            value: _state.lineHeight,
+            min: 0.9,
+            max: 2.0,
+            onChanged: (v) => _update(_state.copyWith(lineHeight: v)),
+          ),
+          StudioSliderRow(
+            label: '标题水平偏移',
+            valueText: '${_state.offsetX.round()}%',
+            value: _state.offsetX,
+            min: -45,
+            max: 45,
+            onChanged: (v) => _update(_state.copyWith(offsetX: v)),
+          ),
+          StudioSliderRow(
+            label: '标题垂直偏移',
+            valueText: '${_state.offsetY.round()}%',
+            value: _state.offsetY,
+            min: -45,
+            max: 45,
+            onChanged: (v) => _update(_state.copyWith(offsetY: v)),
+          ),
+        ]),
       ),
     ];
   }
@@ -1325,15 +1705,20 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
   // =========================================================================
   // Tab 3: 图片与光影
   // =========================================================================
-  List<Widget> _buildImageLightTab(StudioPalette p) {
+  List<Widget> _buildImageLightTab(StudioPalette p, _StudioViewport vp) {
     return [
       StudioSectionCard(
         title: '背景配图',
         trailing: _photo == null
             ? null
-            : Text(
-                _state.imageName,
-                style: TextStyle(color: p.muted, fontSize: 11.5),
+            : ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: Text(
+                  _state.imageName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: p.muted, fontSize: 11.5),
+                ),
               ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1378,7 +1763,9 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
             if (_photo != null) ...[
               const SizedBox(height: 8),
               Text(
-                '提示：可直接在上方封面预览上单指拖拽构图、双指缩放配图。',
+                vp.useSplitLayout
+                    ? '提示：可直接在左侧封面预览上单指拖拽构图、双指缩放配图。'
+                    : '提示：可直接在上方封面预览上单指拖拽构图、双指缩放配图。',
                 style: TextStyle(color: p.muted, fontSize: 11.5),
               ),
             ],
@@ -1415,38 +1802,40 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
               onChanged: (v) => _update(_state.copyWith(imageFit: v)),
             ),
             const SizedBox(height: 12),
-            StudioSliderRow(
-              label: '图片缩放',
-              valueText: '${_state.imgScale.round()}%',
-              value: _state.imgScale,
-              min: 60,
-              max: 260,
-              onChanged: (v) => _update(_state.copyWith(imgScale: v)),
-            ),
-            StudioSliderRow(
-              label: '水平平移',
-              valueText: '${_state.imgX.round()}%',
-              value: _state.imgX,
-              min: -100,
-              max: 100,
-              onChanged: (v) => _update(_state.copyWith(imgX: v)),
-            ),
-            StudioSliderRow(
-              label: '垂直平移',
-              valueText: '${_state.imgY.round()}%',
-              value: _state.imgY,
-              min: -100,
-              max: 100,
-              onChanged: (v) => _update(_state.copyWith(imgY: v)),
-            ),
-            StudioSliderRow(
-              label: '画框圆角',
-              valueText: '${_state.imgRadius.round()} px',
-              value: _state.imgRadius,
-              min: 0,
-              max: 140,
-              onChanged: (v) => _update(_state.copyWith(imgRadius: v)),
-            ),
+            _buildAdaptiveSliderGrid([
+              StudioSliderRow(
+                label: '图片缩放',
+                valueText: '${_state.imgScale.round()}%',
+                value: _state.imgScale,
+                min: 60,
+                max: 260,
+                onChanged: (v) => _update(_state.copyWith(imgScale: v)),
+              ),
+              StudioSliderRow(
+                label: '画框圆角',
+                valueText: '${_state.imgRadius.round()} px',
+                value: _state.imgRadius,
+                min: 0,
+                max: 140,
+                onChanged: (v) => _update(_state.copyWith(imgRadius: v)),
+              ),
+              StudioSliderRow(
+                label: '水平平移',
+                valueText: '${_state.imgX.round()}%',
+                value: _state.imgX,
+                min: -100,
+                max: 100,
+                onChanged: (v) => _update(_state.copyWith(imgX: v)),
+              ),
+              StudioSliderRow(
+                label: '垂直平移',
+                valueText: '${_state.imgY.round()}%',
+                value: _state.imgY,
+                min: -100,
+                max: 100,
+                onChanged: (v) => _update(_state.copyWith(imgY: v)),
+              ),
+            ]),
           ],
         ),
       ),
@@ -1511,7 +1900,7 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
   // =========================================================================
   // Tab 4: 装帧与预设
   // =========================================================================
-  List<Widget> _buildBindingPresetTab(StudioPalette p) {
+  List<Widget> _buildBindingPresetTab(StudioPalette p, _StudioViewport vp) {
     return [
       StudioSectionCard(
         title: '东方朱文印章',
@@ -1700,22 +2089,24 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
                 ],
               ),
               const SizedBox(height: 10),
-              StudioSliderRow(
-                label: '腰封纵向位置',
-                valueText: '${_state.bandY.round()}%',
-                value: _state.bandY,
-                min: 18,
-                max: 86,
-                onChanged: (v) => _update(_state.copyWith(bandY: v)),
-              ),
-              StudioSliderRow(
-                label: '腰封高度',
-                valueText: '${_state.bandHeight.round()}%',
-                value: _state.bandHeight,
-                min: 8,
-                max: 34,
-                onChanged: (v) => _update(_state.copyWith(bandHeight: v)),
-              ),
+              _buildAdaptiveSliderGrid([
+                StudioSliderRow(
+                  label: '腰封纵向位置',
+                  valueText: '${_state.bandY.round()}%',
+                  value: _state.bandY,
+                  min: 18,
+                  max: 86,
+                  onChanged: (v) => _update(_state.copyWith(bandY: v)),
+                ),
+                StudioSliderRow(
+                  label: '腰封高度',
+                  valueText: '${_state.bandHeight.round()}%',
+                  value: _state.bandHeight,
+                  min: 8,
+                  max: 34,
+                  onChanged: (v) => _update(_state.copyWith(bandHeight: v)),
+                ),
+              ]),
             ],
           ],
         ),
@@ -1912,5 +2303,46 @@ class _BookFrame extends StatelessWidget {
         ..rotateY(-0.08),
       child: book,
     );
+  }
+}
+
+/// Responsive viewport metrics tuned for compact 3:2 tablets (such as
+/// OPPO Pad Mini 8.8" 2520×1680), standard tablets, landscape phones, and
+/// portrait phones / multi-window sizes.
+class _StudioViewport {
+  const _StudioViewport({
+    required this.width,
+    required this.height,
+    required this.padding,
+    required this.viewInsets,
+  });
+
+  final double width;
+  final double height;
+  final EdgeInsets padding;
+  final EdgeInsets viewInsets;
+
+  double get shortestSide => math.min(width, height);
+  bool get isLandscape => width > height;
+  bool get isTablet => shortestSide >= 580;
+
+  bool get useSplitLayout =>
+      (width >= 760 && width > height * 1.05) ||
+      (width >= 660 && height < 520 && isLandscape);
+
+  bool get isTabletPortrait => isTablet && !useSplitLayout;
+
+  double get splitInspectorWidth {
+    if (isTablet) {
+      return (width * 0.42).clamp(396.0, 470.0);
+    }
+    return (width * 0.47).clamp(316.0, 410.0);
+  }
+
+  double get portraitStageHeight {
+    if (isTabletPortrait) {
+      return (height * 0.43).clamp(360.0, 500.0);
+    }
+    return (height * 0.37).clamp(240.0, 350.0);
   }
 }

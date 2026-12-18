@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -199,17 +200,20 @@ class StudioSectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                title,
-                style: TextStyle(
-                  color: p.ink,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: p.ink,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                  ),
                 ),
               ),
-              const Spacer(),
-              if (trailing != null) trailing!,
+              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
             ],
           ),
           const SizedBox(height: 12),
@@ -576,62 +580,107 @@ Future<void> showStudioSheet({
   required WidgetBuilder builder,
 }) {
   final p = StudioPalette.of(context);
+  final media = MediaQuery.of(context);
+  final isWide = media.size.width >= 600;
+  final maxSheetWidth = isWide
+      ? math.min(540.0, media.size.width - 48.0)
+      : media.size.width;
+  final maxSheetHeight = media.size.height * (isWide ? 0.86 : 0.88);
+  final borderRadius = isWide
+      ? BorderRadius.circular(26)
+      : const BorderRadius.vertical(top: Radius.circular(26));
+
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) => ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-        child: Container(
-          decoration: BoxDecoration(
-            color: p.isDark
-                ? const Color(0xEB111214)
-                : const Color(0xF5FFFFFF),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-            border: Border(top: BorderSide(color: p.glassBorder, width: 0.8)),
-          ),
-          padding: EdgeInsets.fromLTRB(
-            18,
-            10,
-            18,
-            MediaQuery.of(ctx).viewInsets.bottom +
-                MediaQuery.of(ctx).padding.bottom +
-                18,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: p.muted.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
+    constraints: BoxConstraints(maxWidth: maxSheetWidth),
+    builder: (ctx) {
+      final modalMedia = MediaQuery.of(ctx);
+      final bottomInset = modalMedia.viewInsets.bottom;
+      final bottomSafe = modalMedia.padding.bottom;
+      final outerMargin = isWide
+          ? EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              math.max(bottomInset, bottomSafe) + 16,
+            )
+          : EdgeInsets.zero;
+
+      return Padding(
+        padding: outerMargin,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxSheetHeight),
+          child: ClipRRect(
+            borderRadius: borderRadius,
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: p.isDark
+                      ? const Color(0xEB111214)
+                      : const Color(0xF5FFFFFF),
+                  borderRadius: borderRadius,
+                  border: isWide
+                      ? Border.all(color: p.glassBorder, width: 0.9)
+                      : Border(
+                          top: BorderSide(color: p.glassBorder, width: 0.8),
+                        ),
+                  boxShadow: isWide
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(
+                              alpha: p.isDark ? 0.45 : 0.14,
+                            ),
+                            blurRadius: 28,
+                            offset: const Offset(0, 12),
+                          ),
+                        ]
+                      : null,
+                ),
+                padding: EdgeInsets.fromLTRB(
+                  isWide ? 22 : 18,
+                  10,
+                  isWide ? 22 : 18,
+                  isWide ? 20 : bottomInset + bottomSafe + 18,
+                ),
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            color: p.muted.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        title,
+                        style: TextStyle(
+                          color: p.ink,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      builder(ctx),
+                    ],
                   ),
                 ),
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: p.ink,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                builder(ctx),
-              ],
+              ),
             ),
           ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
 
@@ -804,7 +853,7 @@ Future<void> showStudioColorPicker({
         },
       );
     },
-  );
+  ).whenComplete(hexController.dispose);
 }
 
 /// Compact architectural thumbnail for each of the 10 cover layout templates.
