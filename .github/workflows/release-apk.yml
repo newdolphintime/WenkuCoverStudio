@@ -92,7 +92,7 @@ jobs:
           if [ -z "$VERSION_TAG" ]; then
             VERSION_TAG="snapshot-${GITHUB_SHA::7}"
           fi
-          APK_NAME="墨页封面-${VERSION_TAG}-液态玻璃版.apk"
+          APK_NAME="WenkuCoverStudio-${VERSION_TAG}-signed.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$APK_NAME"
 
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
