@@ -8,6 +8,7 @@ import '../engine/cover_painter.dart';
 import '../engine/cover_textures.dart';
 import '../engine/native_bridge.dart';
 import 'glass_kit.dart';
+import 'interactive_book_frame.dart';
 
 class CoverStudioPage extends StatefulWidget {
   const CoverStudioPage({
@@ -941,59 +942,54 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
                       drawW = box.maxWidth;
                       drawH = drawW / aspect;
                     }
-                    return Center(
-                      child: GestureDetector(
-                        onScaleStart: _photo == null
-                            ? null
-                            : (d) {
-                                _gestureStartScale = _state.imgScale;
-                                _gestureStartX = _state.imgX;
-                                _gestureStartY = _state.imgY;
-                                _gestureFocal = d.localFocalPoint;
-                              },
-                        onScaleUpdate: _photo == null
-                            ? null
-                            : (d) {
-                                final dx =
-                                    (d.localFocalPoint.dx - _gestureFocal.dx) /
-                                    math.max(1, drawW) *
-                                    180;
-                                final dy =
-                                    (d.localFocalPoint.dy - _gestureFocal.dy) /
-                                    math.max(1, drawH) *
-                                    180;
-                                final nextScale =
-                                    (_gestureStartScale * d.scale).clamp(
-                                      60.0,
-                                      260.0,
-                                    );
-                                _update(
-                                  _state.copyWith(
-                                    imgScale: nextScale,
-                                    imgX: (_gestureStartX + dx).clamp(
-                                      -100.0,
-                                      100.0,
-                                    ),
-                                    imgY: (_gestureStartY + dy).clamp(
-                                      -100.0,
-                                      100.0,
-                                    ),
+                    return InteractiveBookStage(
+                      bookWidth: drawW,
+                      bookHeight: drawH,
+                      mockup3d: _state.mockup3d,
+                      isDark: p.isDark,
+                      coverColor: _state.bg,
+                      hasPhoto: _photo != null,
+                      onPhotoScaleStart: _photo == null
+                          ? null
+                          : (d) {
+                              _gestureStartScale = _state.imgScale;
+                              _gestureStartX = _state.imgX;
+                              _gestureStartY = _state.imgY;
+                              _gestureFocal = d.localFocalPoint;
+                            },
+                      onPhotoScaleUpdate: _photo == null
+                          ? null
+                          : (d) {
+                              final dx =
+                                  (d.localFocalPoint.dx - _gestureFocal.dx) /
+                                  math.max(1, drawW) *
+                                  180;
+                              final dy =
+                                  (d.localFocalPoint.dy - _gestureFocal.dy) /
+                                  math.max(1, drawH) *
+                                  180;
+                              final nextScale = (_gestureStartScale * d.scale)
+                                  .clamp(60.0, 260.0);
+                              _update(
+                                _state.copyWith(
+                                  imgScale: nextScale,
+                                  imgX: (_gestureStartX + dx).clamp(
+                                    -100.0,
+                                    100.0,
                                   ),
-                                );
-                              },
-                        child: _BookFrame(
-                          width: drawW,
-                          height: drawH,
-                          mockup3d: _state.mockup3d,
-                          isDark: p.isDark,
-                          child: CustomPaint(
-                            size: Size(drawW, drawH),
-                            painter: CoverStudioPainter(
-                              state: _state,
-                              fonts: _allFonts,
-                              photo: _photo,
-                            ),
-                          ),
+                                  imgY: (_gestureStartY + dy).clamp(
+                                    -100.0,
+                                    100.0,
+                                  ),
+                                ),
+                              );
+                            },
+                      child: CustomPaint(
+                        size: Size(drawW, drawH),
+                        painter: CoverStudioPainter(
+                          state: _state,
+                          fonts: _allFonts,
+                          photo: _photo,
                         ),
                       ),
                     );
@@ -1007,8 +1003,10 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
               child: Row(
                 children: [
                   StudioGlassPill(
-                    onTap: () =>
-                        _update(_state.copyWith(mockup3d: !_state.mockup3d)),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      _update(_state.copyWith(mockup3d: !_state.mockup3d));
+                    },
                     padding: const EdgeInsets.symmetric(
                       horizontal: 11,
                       vertical: 6,
@@ -1039,6 +1037,17 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: TextStyle(color: p.muted, fontSize: 11.5),
+                      ),
+                    ),
+                  ] else if (_state.mockup3d && _photo == null) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '滑动微调 3D 视角',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: p.muted, fontSize: 11),
                       ),
                     ),
                   ] else
@@ -2187,122 +2196,6 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
               ),
       ),
     ];
-  }
-}
-
-/// Renders the live cover canvas either as a realistic 3D hardcover book or a
-/// crisp flat artboard.
-class _BookFrame extends StatelessWidget {
-  const _BookFrame({
-    required this.width,
-    required this.height,
-    required this.mockup3d,
-    required this.isDark,
-    required this.child,
-  });
-
-  final double width;
-  final double height;
-  final bool mockup3d;
-  final bool isDark;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = mockup3d
-        ? const BorderRadius.horizontal(
-            left: Radius.circular(3),
-            right: Radius.circular(8),
-          )
-        : BorderRadius.circular(6);
-
-    final book = Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: mockup3d
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.65 : 0.24),
-                  blurRadius: 28,
-                  spreadRadius: -4,
-                  offset: const Offset(10, 18),
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.12),
-                  blurRadius: 8,
-                  offset: const Offset(2, 5),
-                ),
-              ]
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.12),
-                  blurRadius: 16,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            child,
-            if (mockup3d) ...[
-              // Left hardcover spine lighting + fold crease
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: math.max(14, width * 0.065),
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        stops: const [0.0, 0.22, 0.45, 0.65, 1.0],
-                        colors: [
-                          Colors.black.withValues(alpha: 0.28),
-                          Colors.white.withValues(alpha: 0.18),
-                          Colors.black.withValues(alpha: 0.22),
-                          Colors.white.withValues(alpha: 0.14),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // Subtle top-right studio specular sheen
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: radius,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        width: 0.7,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-
-    if (!mockup3d) return book;
-    return Transform(
-      alignment: Alignment.center,
-      transform: Matrix4.identity()
-        ..setEntry(3, 2, 0.0012)
-        ..rotateY(-0.08),
-      child: book,
-    );
   }
 }
 
