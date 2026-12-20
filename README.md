@@ -1,5 +1,7 @@
 # 墨页封面 · WenkuCoverStudio
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 基于 Flutter 打造的 Android 出版级书籍封面设计工坊。融合 `moye-studio` 的全套封面排版引擎与 `Wenku8_Flutter` 的纯白 / OLED 纯黑液态玻璃视觉语言，支持实时 3D 精装预览、本机字体导入、手势构图与 4K 高清相册导出。
 
 - **应用名称**：墨页封面
@@ -43,3 +45,7 @@ storeFile=cover-studio-release.p12
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 - `ANDROID_STORE_PASSWORD`
+
+## 开源协议 / License
+
+本项目采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（`LicenseRef-MITNC-1.0`）发布。除协议第 2 条排除对象外，允许任何人自由使用、修改、分发与商用。
