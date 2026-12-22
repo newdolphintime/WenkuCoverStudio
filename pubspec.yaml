@@ -1,7 +1,7 @@
 name: wenku_cover_studio
 description: "墨页封面 · 液态玻璃版书籍封面设计工坊"
 publish_to: 'none'
-version: 1.0.0+10001
+version: 1.0.3+10004
 
 environment:
   sdk: ^3.11.3
@@ -43,6 +43,27 @@ flutter:
       fonts:
         - asset: assets/fonts/ReadingSerifDisplay-Bold.ttf
           weight: 700
+    - family: XuanZongTi
+      fonts:
+        - asset: assets/fonts/XuanZongTi.otf
+    - family: EVAMingTiSC
+      fonts:
+        - asset: assets/fonts/EVAMingTiSC.otf
+    - family: YunFengHanChan
+      fonts:
+        - asset: assets/fonts/YunFengHanChan.ttf
+    - family: BaiLuTongTong
+      fonts:
+        - asset: assets/fonts/BaiLuTongTong.ttf
+    - family: XiangCuiJiXueSong
+      fonts:
+        - asset: assets/fonts/XiangCuiJiXueSong.ttf
+    - family: GenRyuMinTWEL
+      fonts:
+        - asset: assets/fonts/GenRyuMinTW-EL.otf
+    - family: GenRyuMinTWB
+      fonts:
+        - asset: assets/fonts/GenRyuMinTW-B.otf
   shaders:
     - shaders/continuous_blur.frag
     - shaders/analytic_glass.frag

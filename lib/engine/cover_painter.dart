@@ -243,6 +243,40 @@ void paintCoverCanvas({
   }
 
   final drewOverride = drawOverriddenPhoto();
+  final titleBackdrop = state.textBgEnabled
+      ? _TextBackdropSpec(
+          color: state.textBgColor,
+          opacity: state.textBgOpacity,
+          padding: state.textBgPadding,
+          radius: state.textBgRadius,
+          transparentText: state.textTransparent,
+        )
+      : null;
+
+  ({double y, String vAnchor}) resolveTitleY({
+    required double defaultY,
+    required double topY,
+    required double centerY,
+    required double bottomY,
+    double oyScale = 1.0,
+  }) => switch (state.vAlign) {
+    'top' => (y: topY + oy * oyScale, vAnchor: 'top'),
+    'center' => (y: centerY + oy * oyScale, vAnchor: 'center'),
+    'bottom' => (y: bottomY + oy * oyScale, vAnchor: 'bottom'),
+    _ => (y: defaultY + oy * oyScale, vAnchor: 'top'),
+  };
+
+  double resolveTitleX(
+    String align, {
+    required double leftX,
+    required double centerX,
+    required double rightX,
+    double oxScale = 1.0,
+  }) => switch (align) {
+    'left' => leftX + ox * oxScale,
+    'right' => rightX + ox * oxScale,
+    _ => centerX + ox * oxScale,
+  };
 
   // ---- 10 Template Compositions ----
   if (tpl == 'oriental-vertical') {
@@ -272,44 +306,63 @@ void paintCoverCanvas({
       );
     }
     if (isVert) {
-      final titleTopY = (h * 0.105).roundToDouble() + oy;
+      final align = state.align == 'auto' ? 'right' : state.align;
+      final tx = resolveTitleX(
+        align,
+        leftX: 118.0,
+        centerX: w / 2,
+        rightX: w - (w * 0.116).roundToDouble(),
+      );
+      final ty = resolveTitleY(
+        defaultY: (h * 0.105).roundToDouble(),
+        topY: (h * 0.105).roundToDouble(),
+        centerY: h * 0.48,
+        bottomY: h * 0.84,
+      );
       final titleSizeClamped = math.min(state.titleSize, h * 0.082);
       final res = _drawVerticalBlock(
         canvas,
         state.title,
-        x: w - (w * 0.116).roundToDouble() + ox,
-        y: titleTopY,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
         maxHeight: h * 0.62,
         fontSize: titleSizeClamped,
         weight: _fontWeightOf(state.titleWeight),
         font: titleFont,
         color: state.text,
-        anchor: 'right',
+        anchor: align,
         spacing: state.letterSpacing,
         textEffect: state.textEffect,
+        backdrop: titleBackdrop,
       );
-      final ruleX = math.max(120.0, res.leftX - 54);
-      canvas.drawRect(
-        Rect.fromLTWH(
-          ruleX,
-          titleTopY + 10,
-          2.5,
-          math.min(h * 0.28, math.max(140.0, res.height * 0.6)),
-        ),
-        Paint()..color = state.accent.withValues(alpha: 0.55),
-      );
+      final titleVisualTop = res.bottomY - res.height;
+      final ruleX = align == 'left'
+          ? math.min(w - 120.0, res.rightX + (state.accentLinesEnabled ? 54 : 36))
+          : math.max(120.0, res.leftX - (state.accentLinesEnabled ? 54 : 36));
+      if (state.accentLinesEnabled) {
+        canvas.drawRect(
+          Rect.fromLTWH(
+            ruleX,
+            titleVisualTop + 10,
+            2.5,
+            math.min(h * 0.28, math.max(140.0, res.height * 0.6)),
+          ),
+          Paint()..color = state.accent.withValues(alpha: 0.55),
+        );
+      }
       if (state.subtitle.isNotEmpty) {
         _drawVerticalBlock(
           canvas,
           state.subtitle,
-          x: ruleX - 28,
-          y: titleTopY + 28,
+          x: align == 'left' ? ruleX + 28 : ruleX - 28,
+          y: titleVisualTop + 28,
           maxHeight: h * 0.52,
           fontSize: state.subSize,
           weight: FontWeight.w400,
           font: subFont,
           color: state.subtext,
-          anchor: 'right',
+          anchor: align == 'left' ? 'left' : 'right',
           spacing: math.max(4.0, state.letterSpacing * 0.5),
           textEffect: 'none',
         );
@@ -331,17 +384,31 @@ void paintCoverCanvas({
         );
       }
       autoSealPos = Offset(
-        res.rightX - titleSizeClamped / 2,
+        align == 'center'
+            ? (res.leftX + res.rightX) / 2
+            : res.rightX - titleSizeClamped / 2,
         math.min(h - 120, res.bottomY + 58),
       );
     } else {
       final align = state.align == 'auto' ? 'right' : state.align;
-      final tx = align == 'left' ? 118.0 : align == 'center' ? w / 2 : w - 108;
+      final tx = resolveTitleX(
+        align,
+        leftX: 118.0,
+        centerX: w / 2,
+        rightX: w - 108,
+      );
+      final ty = resolveTitleY(
+        defaultY: h * 0.15,
+        topY: h * 0.13,
+        centerY: h * 0.48,
+        bottomY: h * 0.78,
+      );
       final res = _drawHorizontalBlock(
         canvas,
         state.title,
-        x: tx + ox,
-        y: h * 0.15 + oy,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
         maxWidth: w - 220,
         fontSize: math.min(state.titleSize, h * 0.088),
         weight: _fontWeightOf(state.titleWeight),
@@ -351,12 +418,13 @@ void paintCoverCanvas({
         spacing: state.letterSpacing,
         lineHeight: state.lineHeight,
         textEffect: state.textEffect,
+        backdrop: titleBackdrop,
       );
       if (state.subtitle.isNotEmpty) {
         _drawHorizontalBlock(
           canvas,
           state.subtitle,
-          x: tx + ox,
+          x: tx,
           y: res.lastY + 34,
           maxWidth: w - 220,
           fontSize: state.subSize,
@@ -417,14 +485,16 @@ void paintCoverCanvas({
         _drawMotif(canvas, artRect, state, titleFont);
       }
     }
-    canvas.drawRect(
-      Rect.fromLTWH(0, bandH - 4, w, 4),
-      Paint()..color = state.bandTextColor,
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(88, 122, w - 176, 2),
-      Paint()..color = state.bandTextColor.withValues(alpha: 0.2),
-    );
+    if (state.accentLinesEnabled) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, bandH - 4, w, 4),
+        Paint()..color = state.bandTextColor,
+      );
+      canvas.drawRect(
+        Rect.fromLTWH(88, 122, w - 176, 2),
+        Paint()..color = state.bandTextColor.withValues(alpha: 0.2),
+      );
+    }
     if (state.series.isNotEmpty) {
       _drawHorizontalBlock(
         canvas,
@@ -460,28 +530,59 @@ void paintCoverCanvas({
       );
     }
     final align = state.align == 'auto' ? 'left' : state.align;
-    final tx = align == 'center' ? w / 2 : align == 'right' ? w - 88 : 88.0;
-    final res = _drawHorizontalBlock(
-      canvas,
-      state.title,
-      x: tx + ox,
-      y: bandH * 0.28 + oy * 0.45,
-      maxWidth: w - 176,
-      fontSize: math.min(state.titleSize, bandH * 0.22),
-      weight: _fontWeightOf(state.titleWeight),
-      font: titleFont,
-      color: state.bandTextColor,
-      align: align,
-      spacing: state.letterSpacing,
-      lineHeight: state.lineHeight,
-      textEffect: state.textEffect,
+    final tx = resolveTitleX(align, leftX: 88.0, centerX: w / 2, rightX: w - 88);
+    final ty = resolveTitleY(
+      defaultY: bandH * 0.28,
+      topY: 144.0,
+      centerY: (132.0 + bandH - 28.0) / 2,
+      bottomY: bandH - 42.0,
+      oyScale: 0.45,
     );
-    if (state.subtitle.isNotEmpty) {
+    final double titleBottomY;
+    if (isVert) {
+      final vRes = _drawVerticalBlock(
+        canvas,
+        state.title,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
+        maxHeight: math.max(160.0, bandH - 170),
+        fontSize: math.min(state.titleSize, bandH * 0.145),
+        weight: _fontWeightOf(state.titleWeight),
+        font: titleFont,
+        color: state.bandTextColor,
+        anchor: align,
+        spacing: math.min(state.letterSpacing, 12),
+        textEffect: state.textEffect,
+        backdrop: titleBackdrop,
+      );
+      titleBottomY = vRes.bottomY;
+    } else {
+      final res = _drawHorizontalBlock(
+        canvas,
+        state.title,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
+        maxWidth: w - 176,
+        fontSize: math.min(state.titleSize, bandH * 0.22),
+        weight: _fontWeightOf(state.titleWeight),
+        font: titleFont,
+        color: state.bandTextColor,
+        align: align,
+        spacing: state.letterSpacing,
+        lineHeight: state.lineHeight,
+        textEffect: state.textEffect,
+        backdrop: titleBackdrop,
+      );
+      titleBottomY = res.lastY;
+    }
+    if (state.subtitle.isNotEmpty && !isVert) {
       _drawHorizontalBlock(
         canvas,
         state.subtitle,
-        x: tx + ox,
-        y: math.min(bandH - 68, res.lastY + 22),
+        x: tx,
+        y: math.min(bandH - 68, titleBottomY + 22),
         maxWidth: w - 176,
         fontSize: state.subSize,
         weight: FontWeight.w400,
@@ -581,37 +682,72 @@ void paintCoverCanvas({
       );
     }
     final align = state.align == 'auto' ? 'center' : state.align;
-    final tx = align == 'left' ? winX : align == 'right' ? w - winX : w / 2;
-    final res = _drawHorizontalBlock(
-      canvas,
-      state.title,
-      x: tx + ox,
-      y: winY + winH + h * 0.04 + oy * 0.5,
-      maxWidth: w - 220,
-      fontSize: math.min(state.titleSize, h * 0.072),
-      weight: _fontWeightOf(state.titleWeight),
-      font: titleFont,
-      color: state.text,
-      align: align,
-      spacing: state.letterSpacing,
-      lineHeight: state.lineHeight,
-      textEffect: state.textEffect,
+    final tx = resolveTitleX(align, leftX: winX, centerX: w / 2, rightX: w - winX);
+    final zoneTop = winY + winH + h * 0.032;
+    final zoneBottom = h - math.max(150.0, h * 0.11);
+    final ty = resolveTitleY(
+      defaultY: winY + winH + h * 0.04,
+      topY: zoneTop,
+      centerY: (zoneTop + zoneBottom) / 2,
+      bottomY: zoneBottom,
+      oyScale: 0.5,
     );
-    final rx = align == 'left'
-        ? winX
-        : align == 'right'
-            ? w - winX - 80
-            : w / 2 - 40;
-    canvas.drawRect(
-      Rect.fromLTWH(rx, res.lastY + 22, 80, 3),
-      Paint()..color = state.accent,
-    );
+    final double titleLastY;
+    if (isVert) {
+      final vRes = _drawVerticalBlock(
+        canvas,
+        state.title,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
+        maxHeight: math.max(180.0, zoneBottom - zoneTop + 20),
+        fontSize: math.min(state.titleSize, h * 0.052),
+        weight: _fontWeightOf(state.titleWeight),
+        font: titleFont,
+        color: state.text,
+        anchor: align,
+        spacing: math.min(state.letterSpacing, 12),
+        textEffect: state.textEffect,
+        backdrop: titleBackdrop,
+      );
+      titleLastY = vRes.bottomY;
+    } else {
+      final res = _drawHorizontalBlock(
+        canvas,
+        state.title,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
+        maxWidth: w - 220,
+        fontSize: math.min(state.titleSize, h * 0.072),
+        weight: _fontWeightOf(state.titleWeight),
+        font: titleFont,
+        color: state.text,
+        align: align,
+        spacing: state.letterSpacing,
+        lineHeight: state.lineHeight,
+        textEffect: state.textEffect,
+        backdrop: titleBackdrop,
+      );
+      titleLastY = res.lastY;
+    }
+    if (state.accentLinesEnabled) {
+      final rx = align == 'left'
+          ? winX
+          : align == 'right'
+              ? w - winX - 80
+              : w / 2 - 40;
+      canvas.drawRect(
+        Rect.fromLTWH(rx, titleLastY + 22, 80, 3),
+        Paint()..color = state.accent,
+      );
+    }
     if (state.subtitle.isNotEmpty) {
       _drawHorizontalBlock(
         canvas,
         state.subtitle,
-        x: tx + ox,
-        y: res.lastY + 44,
+        x: tx,
+        y: titleLastY + (state.accentLinesEnabled ? 44 : 24),
         maxWidth: w - 240,
         fontSize: state.subSize,
         weight: FontWeight.w400,
@@ -691,29 +827,47 @@ void paintCoverCanvas({
       );
     }
     final align = state.align == 'auto' ? 'center' : state.align;
-    final tx = align == 'left' ? 104.0 : align == 'right' ? w - 104 : w / 2;
+    final tx = resolveTitleX(align, leftX: 104.0, centerX: w / 2, rightX: w - 104);
     if (isVert) {
+      final ty = resolveTitleY(
+        defaultY: h * 0.165,
+        topY: h * 0.14,
+        centerY: h * 0.48,
+        bottomY: h * 0.80,
+      );
       final res = _drawVerticalBlock(
         canvas,
         state.title,
-        x: w / 2 + ox,
-        y: h * 0.165 + oy,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
         maxHeight: h * 0.54,
         fontSize: math.min(state.titleSize, h * 0.082),
         weight: _fontWeightOf(state.titleWeight),
         font: titleFont,
         color: state.text,
-        anchor: 'center',
+        anchor: align,
         spacing: state.letterSpacing,
         textEffect: state.textEffect,
+        backdrop: titleBackdrop,
       );
-      autoSealPos = Offset(w / 2, math.min(h - 180, res.bottomY + 62));
+      autoSealPos = Offset(
+        (res.leftX + res.rightX) / 2,
+        math.min(h - 180, res.bottomY + 62),
+      );
     } else {
+      final ty = resolveTitleY(
+        defaultY: h * 0.58,
+        topY: h * 0.16,
+        centerY: h * 0.48,
+        bottomY: h * 0.76,
+      );
       final res = _drawHorizontalBlock(
         canvas,
         state.title,
-        x: tx + ox,
-        y: h * 0.58 + oy,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
         maxWidth: w - 180,
         fontSize: math.min(state.titleSize, h * 0.088),
         weight: _fontWeightOf(state.titleWeight),
@@ -723,22 +877,25 @@ void paintCoverCanvas({
         spacing: state.letterSpacing,
         lineHeight: state.lineHeight,
         textEffect: state.textEffect,
+        backdrop: titleBackdrop,
       );
-      final rx = align == 'left'
-          ? 104.0
-          : align == 'right'
-              ? w - 224
-              : w / 2 - 60;
-      canvas.drawRect(
-        Rect.fromLTWH(rx, res.lastY + 24, 120, 3),
-        Paint()..color = state.accent,
-      );
+      if (state.accentLinesEnabled) {
+        final rx = align == 'left'
+            ? 104.0
+            : align == 'right'
+                ? w - 224
+                : w / 2 - 60;
+        canvas.drawRect(
+          Rect.fromLTWH(rx, res.lastY + 24, 120, 3),
+          Paint()..color = state.accent,
+        );
+      }
       if (state.subtitle.isNotEmpty) {
         _drawHorizontalBlock(
           canvas,
           state.subtitle,
-          x: tx + ox,
-          y: res.lastY + 48,
+          x: tx,
+          y: res.lastY + (state.accentLinesEnabled ? 48 : 26),
           maxWidth: w - 200,
           fontSize: state.subSize,
           weight: FontWeight.w400,
@@ -807,10 +964,12 @@ void paintCoverCanvas({
       Rect.fromLTWH(0, splitY, w, bottomH),
       Paint()..color = state.bandBg,
     );
-    canvas.drawRect(
-      Rect.fromLTWH(0, splitY, w, 8),
-      Paint()..color = state.accent,
-    );
+    if (state.accentLinesEnabled) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, splitY, w, 8),
+        Paint()..color = state.accent,
+      );
+    }
     if (state.series.isNotEmpty) {
       final tagW = (state.series.length * 18.0 + 52).clamp(180.0, 480.0);
       canvas.drawRRect(
@@ -839,28 +998,59 @@ void paintCoverCanvas({
       );
     }
     final align = state.align == 'auto' ? 'left' : state.align;
-    final tx = align == 'center' ? w / 2 : align == 'right' ? w - 92 : 92.0;
-    final res = _drawHorizontalBlock(
-      canvas,
-      state.title,
-      x: tx + ox,
-      y: splitY + bottomH * 0.115 + oy * 0.4,
-      maxWidth: w - 184,
-      fontSize: math.min(state.titleSize, bottomH * 0.175),
-      weight: _fontWeightOf(state.titleWeight),
-      font: titleFont,
-      color: state.bandTextColor,
-      align: align,
-      spacing: state.letterSpacing,
-      lineHeight: state.lineHeight,
-      textEffect: state.textEffect,
+    final tx = resolveTitleX(align, leftX: 92.0, centerX: w / 2, rightX: w - 92);
+    final ty = resolveTitleY(
+      defaultY: splitY + bottomH * 0.115,
+      topY: splitY + 36.0,
+      centerY: splitY + (bottomH - 110) * 0.5,
+      bottomY: h - 130.0,
+      oyScale: 0.4,
     );
-    if (state.subtitle.isNotEmpty) {
+    final double titleLastY;
+    if (isVert) {
+      final vRes = _drawVerticalBlock(
+        canvas,
+        state.title,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
+        maxHeight: math.max(180.0, bottomH - 150),
+        fontSize: math.min(state.titleSize, bottomH * 0.125),
+        weight: _fontWeightOf(state.titleWeight),
+        font: titleFont,
+        color: state.bandTextColor,
+        anchor: align,
+        spacing: math.min(state.letterSpacing, 12),
+        textEffect: state.textEffect,
+        backdrop: titleBackdrop,
+      );
+      titleLastY = vRes.bottomY;
+    } else {
+      final res = _drawHorizontalBlock(
+        canvas,
+        state.title,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
+        maxWidth: w - 184,
+        fontSize: math.min(state.titleSize, bottomH * 0.175),
+        weight: _fontWeightOf(state.titleWeight),
+        font: titleFont,
+        color: state.bandTextColor,
+        align: align,
+        spacing: state.letterSpacing,
+        lineHeight: state.lineHeight,
+        textEffect: state.textEffect,
+        backdrop: titleBackdrop,
+      );
+      titleLastY = res.lastY;
+    }
+    if (state.subtitle.isNotEmpty && !isVert) {
       _drawHorizontalBlock(
         canvas,
         state.subtitle,
-        x: tx + ox,
-        y: res.lastY + 24,
+        x: tx,
+        y: titleLastY + 24,
         maxWidth: w - 184,
         fontSize: state.subSize,
         weight: FontWeight.w400,
@@ -937,42 +1127,74 @@ void paintCoverCanvas({
       );
     }
     final align = state.align == 'auto' ? 'center' : state.align;
-    final tx = align == 'left' ? 140.0 : align == 'right' ? w - 140 : w / 2;
-    final res = _drawHorizontalBlock(
-      canvas,
-      state.title,
-      x: tx + ox,
-      y: h * 0.245 + oy,
-      maxWidth: w - 260,
-      fontSize: math.min(state.titleSize, h * 0.088),
-      weight: _fontWeightOf(state.titleWeight),
-      font: titleFont,
-      color: state.text,
-      align: align,
-      spacing: state.letterSpacing,
-      lineHeight: state.lineHeight,
-      textEffect: state.textEffect,
+    final tx = resolveTitleX(align, leftX: 140.0, centerX: w / 2, rightX: w - 140);
+    final ty = resolveTitleY(
+      defaultY: isVert ? h * 0.175 : h * 0.245,
+      topY: h * 0.16,
+      centerY: h * 0.46,
+      bottomY: h * 0.72,
     );
-    final divY = res.lastY + h * 0.032;
-    final linePaint = Paint()
-      ..color = state.accent.withValues(alpha: 0.65)
-      ..strokeWidth = 2;
-    canvas.drawLine(Offset(w / 2 - 190, divY), Offset(w / 2 - 26, divY), linePaint);
-    canvas.drawLine(Offset(w / 2 + 26, divY), Offset(w / 2 + 190, divY), linePaint);
-    final diamond = Path()
-      ..moveTo(w / 2, divY - 12)
-      ..lineTo(w / 2 + 12, divY)
-      ..lineTo(w / 2, divY + 12)
-      ..lineTo(w / 2 - 12, divY)
-      ..close();
-    canvas.drawPath(diamond, Paint()..color = state.accent);
+    final double titleLastY;
+    if (isVert) {
+      final vRes = _drawVerticalBlock(
+        canvas,
+        state.title,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
+        maxHeight: h * 0.50,
+        fontSize: math.min(state.titleSize, h * 0.08),
+        weight: _fontWeightOf(state.titleWeight),
+        font: titleFont,
+        color: state.text,
+        anchor: align,
+        spacing: state.letterSpacing,
+        textEffect: state.textEffect,
+        backdrop: titleBackdrop,
+      );
+      titleLastY = vRes.bottomY;
+    } else {
+      final res = _drawHorizontalBlock(
+        canvas,
+        state.title,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
+        maxWidth: w - 260,
+        fontSize: math.min(state.titleSize, h * 0.088),
+        weight: _fontWeightOf(state.titleWeight),
+        font: titleFont,
+        color: state.text,
+        align: align,
+        spacing: state.letterSpacing,
+        lineHeight: state.lineHeight,
+        textEffect: state.textEffect,
+        backdrop: titleBackdrop,
+      );
+      titleLastY = res.lastY;
+    }
+    final divY = titleLastY + h * 0.032;
+    if (state.accentLinesEnabled) {
+      final linePaint = Paint()
+        ..color = state.accent.withValues(alpha: 0.65)
+        ..strokeWidth = 2;
+      canvas.drawLine(Offset(w / 2 - 190, divY), Offset(w / 2 - 26, divY), linePaint);
+      canvas.drawLine(Offset(w / 2 + 26, divY), Offset(w / 2 + 190, divY), linePaint);
+      final diamond = Path()
+        ..moveTo(w / 2, divY - 12)
+        ..lineTo(w / 2 + 12, divY)
+        ..lineTo(w / 2, divY + 12)
+        ..lineTo(w / 2 - 12, divY)
+        ..close();
+      canvas.drawPath(diamond, Paint()..color = state.accent);
+    }
 
     if (state.subtitle.isNotEmpty) {
       _drawHorizontalBlock(
         canvas,
         state.subtitle,
-        x: tx + ox,
-        y: divY + 42,
+        x: tx,
+        y: state.accentLinesEnabled ? divY + 42 : titleLastY + 34,
         maxWidth: w - 280,
         fontSize: state.subSize,
         weight: FontWeight.w400,
@@ -1052,32 +1274,64 @@ void paintCoverCanvas({
       );
     }
     final align = state.align == 'auto' ? 'left' : state.align;
-    final tx = align == 'center' ? w / 2 : align == 'right' ? w - 84 : 84.0;
-    final res = _drawHorizontalBlock(
-      canvas,
-      state.title,
-      x: tx + ox,
-      y: h * 0.13 + oy,
-      maxWidth: w - 168,
-      fontSize: math.min(state.titleSize * 1.28, h * 0.115),
-      weight: _fontWeightOf(math.max(700, state.titleWeight)),
-      font: titleFont,
-      color: state.text,
-      align: align,
-      spacing: math.max(-2.0, state.letterSpacing - 4),
-      lineHeight: math.max(0.98, state.lineHeight - 0.14),
-      textEffect: state.textEffect,
+    final tx = resolveTitleX(align, leftX: 84.0, centerX: w / 2, rightX: w - 84);
+    final ty = resolveTitleY(
+      defaultY: h * 0.13,
+      topY: h * 0.12,
+      centerY: h * 0.46,
+      bottomY: h * 0.76,
     );
-    canvas.drawRect(
-      Rect.fromLTWH(84, res.lastY + 40, w - 168, 6),
-      Paint()..color = state.accent,
-    );
+    final double titleLastY;
+    if (isVert) {
+      final vRes = _drawVerticalBlock(
+        canvas,
+        state.title,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
+        maxHeight: h * 0.56,
+        fontSize: math.min(state.titleSize * 1.15, h * 0.092),
+        weight: _fontWeightOf(math.max(700, state.titleWeight)),
+        font: titleFont,
+        color: state.text,
+        anchor: align,
+        spacing: math.max(-2.0, state.letterSpacing - 2),
+        textEffect: state.textEffect,
+        backdrop: titleBackdrop,
+      );
+      titleLastY = vRes.bottomY;
+    } else {
+      final res = _drawHorizontalBlock(
+        canvas,
+        state.title,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
+        maxWidth: w - 168,
+        fontSize: math.min(state.titleSize * 1.28, h * 0.115),
+        weight: _fontWeightOf(math.max(700, state.titleWeight)),
+        font: titleFont,
+        color: state.text,
+        align: align,
+        spacing: math.max(-2.0, state.letterSpacing - 4),
+        lineHeight: math.max(0.98, state.lineHeight - 0.14),
+        textEffect: state.textEffect,
+        backdrop: titleBackdrop,
+      );
+      titleLastY = res.lastY;
+    }
+    if (state.accentLinesEnabled) {
+      canvas.drawRect(
+        Rect.fromLTWH(84, titleLastY + 40, w - 168, 6),
+        Paint()..color = state.accent,
+      );
+    }
     if (state.subtitle.isNotEmpty) {
       _drawHorizontalBlock(
         canvas,
         state.subtitle,
-        x: tx + ox,
-        y: res.lastY + 76,
+        x: tx,
+        y: titleLastY + (state.accentLinesEnabled ? 76 : 36),
         maxWidth: w - 168,
         fontSize: state.subSize + 4,
         weight: FontWeight.w400,
@@ -1089,10 +1343,12 @@ void paintCoverCanvas({
         textEffect: 'none',
       );
     }
-    canvas.drawRect(
-      Rect.fromLTWH(84, h - 172, w - 168, 2),
-      Paint()..color = state.text.withValues(alpha: 0.22),
-    );
+    if (state.accentLinesEnabled) {
+      canvas.drawRect(
+        Rect.fromLTWH(84, h - 172, w - 168, 2),
+        Paint()..color = state.text.withValues(alpha: 0.22),
+      );
+    }
     if (state.author.isNotEmpty) {
       _drawHorizontalBlock(
         canvas,
@@ -1142,50 +1398,77 @@ void paintCoverCanvas({
         );
       }
     }
+    final bandCenterY = state.bandEnabled
+        ? math.max(h * 0.24, h * (state.bandY / 100) * 0.5)
+        : h * 0.48;
     if (isVert) {
+      final align = state.align == 'auto' ? 'right' : state.align;
+      final tx = resolveTitleX(
+        align,
+        leftX: 118.0,
+        centerX: w / 2,
+        rightX: w - w * 0.13,
+      );
+      final ty = resolveTitleY(
+        defaultY: h * 0.09,
+        topY: h * 0.09,
+        centerY: bandCenterY,
+        bottomY: state.bandEnabled ? h * (state.bandY / 100) - 36 : h * 0.80,
+      );
       final titleSizeClamped = math.min(state.titleSize, h * 0.08);
       final res = _drawVerticalBlock(
         canvas,
         state.title,
-        x: w - w * 0.13 + ox,
-        y: h * 0.09 + oy,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
         maxHeight: h * 0.52,
         fontSize: titleSizeClamped,
         weight: _fontWeightOf(state.titleWeight),
         font: titleFont,
         color: state.text,
-        anchor: 'right',
+        anchor: align,
         spacing: state.letterSpacing,
         textEffect: state.textEffect,
+        backdrop: titleBackdrop,
       );
       if (state.author.isNotEmpty) {
         _drawVerticalBlock(
           canvas,
           state.author,
-          x: res.leftX - 54,
-          y: h * 0.116 + oy,
+          x: align == 'left' ? res.rightX + 54 : res.leftX - 54,
+          y: res.bottomY - res.height + 24,
           maxHeight: h * 0.34,
           fontSize: state.subSize + 4,
           weight: FontWeight.w500,
           font: subFont,
           color: state.subtext,
-          anchor: 'right',
+          anchor: align == 'left' ? 'left' : 'right',
           spacing: 8,
           textEffect: 'none',
         );
       }
       autoSealPos = Offset(
-        res.rightX - titleSizeClamped / 2,
+        align == 'center'
+            ? (res.leftX + res.rightX) / 2
+            : res.rightX - titleSizeClamped / 2,
         math.min(h * 0.64, res.bottomY + 56),
       );
     } else {
       final align = state.align == 'auto' ? 'center' : state.align;
-      final tx = align == 'left' ? 110.0 : align == 'right' ? w - 110 : w / 2;
+      final tx = resolveTitleX(align, leftX: 110.0, centerX: w / 2, rightX: w - 110);
+      final ty = resolveTitleY(
+        defaultY: h * 0.16,
+        topY: h * 0.12,
+        centerY: bandCenterY,
+        bottomY: state.bandEnabled ? h * (state.bandY / 100) - 54 : h * 0.78,
+      );
       final res = _drawHorizontalBlock(
         canvas,
         state.title,
-        x: tx + ox,
-        y: h * 0.16 + oy,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
         maxWidth: w - 220,
         fontSize: math.min(state.titleSize, h * 0.088),
         weight: _fontWeightOf(state.titleWeight),
@@ -1195,12 +1478,13 @@ void paintCoverCanvas({
         spacing: state.letterSpacing,
         lineHeight: state.lineHeight,
         textEffect: state.textEffect,
+        backdrop: titleBackdrop,
       );
       if (state.author.isNotEmpty) {
         _drawHorizontalBlock(
           canvas,
           state.author,
-          x: tx + ox,
+          x: tx,
           y: res.lastY + 38,
           maxWidth: w - 220,
           fontSize: state.subSize + 4,
@@ -1292,28 +1576,59 @@ void paintCoverCanvas({
       );
     }
     final align = state.align == 'auto' ? 'left' : state.align;
-    final tx = align == 'center' ? w / 2 : align == 'right' ? w - artX : artX;
-    final res = _drawHorizontalBlock(
-      canvas,
-      state.title,
-      x: tx + ox,
-      y: h * 0.11 + oy * 0.45,
-      maxWidth: artW,
-      fontSize: math.min(state.titleSize, h * 0.075),
-      weight: _fontWeightOf(state.titleWeight),
-      font: titleFont,
-      color: state.text,
-      align: align,
-      spacing: state.letterSpacing,
-      lineHeight: state.lineHeight,
-      textEffect: state.textEffect,
+    final tx = resolveTitleX(align, leftX: artX, centerX: w / 2, rightX: w - artX);
+    final ty = resolveTitleY(
+      defaultY: h * 0.11,
+      topY: h * 0.105,
+      centerY: (h * 0.105 + artY - 24) / 2,
+      bottomY: artY - 32,
+      oyScale: 0.45,
     );
-    if (state.subtitle.isNotEmpty) {
+    final double titleLastY;
+    if (isVert) {
+      final vRes = _drawVerticalBlock(
+        canvas,
+        state.title,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
+        maxHeight: math.max(180.0, artY - h * 0.11 - 24),
+        fontSize: math.min(state.titleSize, h * 0.055),
+        weight: _fontWeightOf(state.titleWeight),
+        font: titleFont,
+        color: state.text,
+        anchor: align,
+        spacing: math.min(state.letterSpacing, 10),
+        textEffect: state.textEffect,
+        backdrop: titleBackdrop,
+      );
+      titleLastY = vRes.bottomY;
+    } else {
+      final res = _drawHorizontalBlock(
+        canvas,
+        state.title,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
+        maxWidth: artW,
+        fontSize: math.min(state.titleSize, h * 0.075),
+        weight: _fontWeightOf(state.titleWeight),
+        font: titleFont,
+        color: state.text,
+        align: align,
+        spacing: state.letterSpacing,
+        lineHeight: state.lineHeight,
+        textEffect: state.textEffect,
+        backdrop: titleBackdrop,
+      );
+      titleLastY = res.lastY;
+    }
+    if (state.subtitle.isNotEmpty && !isVert) {
       _drawHorizontalBlock(
         canvas,
         state.subtitle,
-        x: tx + ox,
-        y: math.min(artY - 64, res.lastY + 22),
+        x: tx,
+        y: math.min(artY - 64, titleLastY + 22),
         maxWidth: artW,
         fontSize: state.subSize,
         weight: FontWeight.w400,
@@ -1384,28 +1699,45 @@ void paintCoverCanvas({
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22),
     );
     canvas.drawRRect(cardRRect, Paint()..color = state.bandBg);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(cardRect.deflate(20), const Radius.circular(6)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = state.bandTextColor.withValues(alpha: 0.28),
-    );
+    if (state.accentLinesEnabled) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(cardRect.deflate(20), const Radius.circular(6)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = state.bandTextColor.withValues(alpha: 0.28),
+      );
+    }
+    final align = state.align == 'auto' ? 'center' : state.align;
     if (isVert) {
+      final tx = switch (align) {
+        'left' => cardX + 72.0,
+        'right' => cardX + cardW - 72.0,
+        _ => cardX + cardW * 0.5,
+      };
+      final ty = resolveTitleY(
+        defaultY: cardY + cardH * 0.092,
+        topY: cardY + cardH * 0.092,
+        centerY: cardY + cardH * 0.48,
+        bottomY: cardY + cardH - 72.0,
+        oyScale: 0.35,
+      );
       final titleSizeClamped = math.min(state.titleSize, cardH * 0.105);
       final res = _drawVerticalBlock(
         canvas,
         state.title,
-        x: cardX + cardW * 0.54,
-        y: cardY + cardH * 0.092,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
         maxHeight: cardH - cardH * 0.27,
         fontSize: titleSizeClamped,
         weight: _fontWeightOf(state.titleWeight),
         font: titleFont,
         color: state.bandTextColor,
-        anchor: 'center',
+        anchor: align,
         spacing: state.letterSpacing,
         textEffect: state.textEffect,
+        backdrop: titleBackdrop,
       );
       if (state.author.isNotEmpty) {
         _drawVerticalBlock(
@@ -1424,37 +1756,51 @@ void paintCoverCanvas({
         );
       }
       autoSealPos = Offset(
-        cardX + cardW * 0.54,
+        (res.leftX + res.rightX) / 2,
         math.min(cardY + cardH - 76, res.bottomY + 58),
       );
     } else {
+      final tx = switch (align) {
+        'left' => cardX + 60.0,
+        'right' => cardX + cardW - 60.0,
+        _ => cardX + cardW / 2,
+      };
+      final ty = resolveTitleY(
+        defaultY: cardY + cardH * 0.18,
+        topY: cardY + cardH * 0.12,
+        centerY: cardY + cardH * 0.46,
+        bottomY: cardY + cardH - 130.0,
+        oyScale: 0.35,
+      );
       final res = _drawHorizontalBlock(
         canvas,
         state.title,
-        x: cardX + cardW / 2,
-        y: cardY + cardH * 0.18,
+        x: tx,
+        y: ty.y,
+        vAnchor: ty.vAnchor,
         maxWidth: cardW - 120,
         fontSize: math.min(state.titleSize, cardH * 0.16),
         weight: _fontWeightOf(state.titleWeight),
         font: titleFont,
         color: state.bandTextColor,
-        align: 'center',
+        align: align,
         spacing: state.letterSpacing,
         lineHeight: state.lineHeight,
         textEffect: state.textEffect,
+        backdrop: titleBackdrop,
       );
       if (state.subtitle.isNotEmpty) {
         _drawHorizontalBlock(
           canvas,
           state.subtitle,
-          x: cardX + cardW / 2,
+          x: tx,
           y: res.lastY + 28,
           maxWidth: cardW - 140,
           fontSize: state.subSize,
           weight: FontWeight.w400,
           font: subFont,
           color: state.bandTextColor.withValues(alpha: 0.68),
-          align: 'center',
+          align: align,
           spacing: 3,
           lineHeight: 1.28,
           textEffect: 'none',
@@ -2111,11 +2457,28 @@ TextStyle _buildTextStyle({
   );
 }
 
+class _TextBackdropSpec {
+  const _TextBackdropSpec({
+    required this.color,
+    required this.opacity,
+    required this.padding,
+    required this.radius,
+    required this.transparentText,
+  });
+
+  final Color color;
+  final double opacity;
+  final double padding;
+  final double radius;
+  final bool transparentText;
+}
+
 ({double height, double lastY}) _drawHorizontalBlock(
   Canvas canvas,
   String text, {
   required double x,
   required double y,
+  String vAnchor = 'top',
   required double maxWidth,
   required double fontSize,
   required FontWeight weight,
@@ -2125,6 +2488,7 @@ TextStyle _buildTextStyle({
   required double spacing,
   required double lineHeight,
   required String textEffect,
+  _TextBackdropSpec? backdrop,
 }) {
   if (text.trim().isEmpty || maxWidth <= 1) return (height: 0, lastY: y);
   final textAlign = switch (align) {
@@ -2154,6 +2518,56 @@ TextStyle _buildTextStyle({
     'right' => x - tp.width,
     _ => x - tp.width / 2,
   };
+  final actualY = switch (vAnchor) {
+    'center' => y - tp.height / 2,
+    'bottom' => y - tp.height,
+    _ => y,
+  };
+
+  if (backdrop != null) {
+    final padX = backdrop.padding;
+    final padY = backdrop.padding * 0.72;
+    final plateRect = Rect.fromLTWH(
+      drawX - padX,
+      actualY - padY,
+      tp.width + padX * 2,
+      tp.height + padY * 2,
+    );
+    final plateRRect = RRect.fromRectAndRadius(
+      plateRect,
+      Radius.circular(backdrop.radius),
+    );
+    final platePaint = Paint()
+      ..color = backdrop.color.withValues(
+        alpha: (backdrop.opacity / 100).clamp(0.0, 1.0),
+      );
+
+    if (backdrop.transparentText) {
+      canvas.saveLayer(plateRect.inflate(4), Paint());
+      canvas.drawRRect(plateRRect, platePaint);
+      final knockoutPaint = Paint()..blendMode = BlendMode.clear;
+      final knockoutTp = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: style.copyWith(
+            color: null,
+            shadows: null,
+            foreground: knockoutPaint,
+          ),
+        ),
+        textAlign: textAlign,
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: maxWidth);
+      knockoutTp.paint(canvas, Offset(drawX, actualY));
+      knockoutTp.dispose();
+      canvas.restore();
+      final totalH = tp.height + padY * 2;
+      tp.dispose();
+      return (height: totalH, lastY: plateRect.bottom);
+    }
+
+    canvas.drawRRect(plateRRect, platePaint);
+  }
 
   if (textEffect == 'outline') {
     final strokePaint = Paint()
@@ -2171,14 +2585,16 @@ TextStyle _buildTextStyle({
       textAlign: textAlign,
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: maxWidth);
-    outlineTp.paint(canvas, Offset(drawX, y));
+    outlineTp.paint(canvas, Offset(drawX, actualY));
     outlineTp.dispose();
   }
 
-  tp.paint(canvas, Offset(drawX, y));
-  final totalH = tp.height;
+  tp.paint(canvas, Offset(drawX, actualY));
+  final extraBottom = backdrop != null ? backdrop.padding * 0.72 : 0.0;
+  final tpHeight = tp.height;
+  final totalH = tpHeight + extraBottom * 2;
   tp.dispose();
-  return (height: totalH, lastY: y + totalH);
+  return (height: totalH, lastY: actualY + tpHeight + extraBottom);
 }
 
 ({double width, double height, double bottomY, double leftX, double rightX})
@@ -2187,6 +2603,7 @@ _drawVerticalBlock(
   String text, {
   required double x,
   required double y,
+  String vAnchor = 'top',
   required double maxHeight,
   required double fontSize,
   required FontWeight weight,
@@ -2195,6 +2612,7 @@ _drawVerticalBlock(
   required String anchor,
   required double spacing,
   required String textEffect,
+  _TextBackdropSpec? backdrop,
 }) {
   if (text.trim().isEmpty) {
     return (width: 0, height: 0, bottomY: y, leftX: x, rightX: x);
@@ -2219,24 +2637,70 @@ _drawVerticalBlock(
     if (c.length > maxLen) maxLen = c.length;
   }
   final totalH = maxLen * stepY;
+  final tightH = math.max(fontSize, totalH - spacing);
+  final actualY = switch (vAnchor) {
+    'center' => y - tightH / 2,
+    'bottom' => y - tightH,
+    _ => y,
+  };
   final startColX = switch (anchor) {
     'center' => x + ((cols.length - 1) * stepX) / 2,
     'left' => x + (cols.length - 1) * stepX + fontSize / 2,
     _ => x - fontSize / 2,
   };
-  final effectBounds = Rect.fromLTWH(startColX - totalW, y, totalW, totalH);
-  final style = _buildTextStyle(
-    fontSize: fontSize,
-    weight: weight,
-    font: font,
-    color: color,
-    letterSpacing: 0,
-    lineHeight: 1.0,
-    textEffect: textEffect,
-    effectBounds: effectBounds,
-  );
+  final rawLeftX = startColX - (cols.length - 1) * stepX - fontSize / 2;
+  final rawRightX = startColX + fontSize / 2;
+  final effectBounds = Rect.fromLTWH(rawLeftX, actualY, totalW, tightH);
+
+  final knockout = backdrop != null && backdrop.transparentText;
+  final padX = backdrop != null ? backdrop.padding * 0.85 : 0.0;
+  final padY = backdrop != null ? backdrop.padding : 0.0;
+  Rect? plateRect;
+
+  if (backdrop != null) {
+    plateRect = Rect.fromLTRB(
+      rawLeftX - padX,
+      actualY - padY,
+      rawRightX + padX,
+      actualY + tightH + padY,
+    );
+    final plateRRect = RRect.fromRectAndRadius(
+      plateRect,
+      Radius.circular(backdrop.radius),
+    );
+    final platePaint = Paint()
+      ..color = backdrop.color.withValues(
+        alpha: (backdrop.opacity / 100).clamp(0.0, 1.0),
+      );
+    if (knockout) {
+      canvas.saveLayer(plateRect.inflate(4), Paint());
+    }
+    canvas.drawRRect(plateRRect, platePaint);
+  }
+
+  final style = knockout
+      ? TextStyle(
+          fontSize: fontSize,
+          fontWeight: weight,
+          fontFamily: font.family,
+          fontFamilyFallback: font.fallback,
+          foreground: Paint()..blendMode = BlendMode.clear,
+          letterSpacing: 0,
+          height: 1.0,
+          decoration: TextDecoration.none,
+        )
+      : _buildTextStyle(
+          fontSize: fontSize,
+          weight: weight,
+          font: font,
+          color: color,
+          letterSpacing: 0,
+          lineHeight: 1.0,
+          textEffect: textEffect,
+          effectBounds: effectBounds,
+        );
   TextStyle? outlineStyle;
-  if (textEffect == 'outline') {
+  if (!knockout && textEffect == 'outline') {
     final strokePaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = math.max(2.0, fontSize * 0.032)
@@ -2252,7 +2716,7 @@ _drawVerticalBlock(
     final cx = startColX - ci * stepX;
     for (var ri = 0; ri < col.length; ri++) {
       final ch = col[ri];
-      final cy = y + fontSize / 2 + ri * stepY;
+      final cy = actualY + fontSize / 2 + ri * stepY;
       final tp = TextPainter(
         text: TextSpan(text: ch, style: style),
         textDirection: TextDirection.ltr,
@@ -2288,11 +2752,15 @@ _drawVerticalBlock(
     }
   }
 
+  if (knockout) {
+    canvas.restore();
+  }
+
   return (
-    width: totalW,
-    height: totalH,
-    bottomY: y + totalH,
-    leftX: startColX - (cols.length - 1) * stepX - fontSize / 2,
-    rightX: startColX + fontSize / 2,
+    width: totalW + padX * 2,
+    height: tightH + padY * 2,
+    bottomY: (plateRect?.bottom ?? (actualY + tightH)),
+    leftX: rawLeftX - padX,
+    rightX: rawRightX + padX,
   );
 }

@@ -1347,7 +1347,14 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
                     StudioColorCell(
                       label: '主文字色',
                       color: _state.text,
-                      onChanged: (c) => _update(_state.copyWith(text: c)),
+                      allowTransparent: _state.textBgEnabled,
+                      isTransparent:
+                          _state.textBgEnabled && _state.textTransparent,
+                      onTransparentChanged: (v) =>
+                          _update(_state.copyWith(textTransparent: v)),
+                      onChanged: (c) => _update(
+                        _state.copyWith(text: c, textTransparent: false),
+                      ),
                     ),
                     StudioColorCell(
                       label: '辅助字色',
@@ -1367,6 +1374,14 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
                   ],
                 );
               },
+            ),
+            const SizedBox(height: 12),
+            StudioSwitchRow(
+              label: '显示模板点缀细线',
+              subtitle: '关闭后去掉各版式内置的装饰分割线与细框',
+              value: _state.accentLinesEnabled,
+              onChanged: (v) =>
+                  _update(_state.copyWith(accentLinesEnabled: v)),
             ),
           ],
         ),
@@ -1579,7 +1594,29 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
         ),
       ),
       StudioSectionCard(
-        title: '排版方向、字重与特效',
+        title: '排版方向、对齐与特效',
+        trailing: StudioGlassPill(
+          onTap: () {
+            _update(
+              _state.copyWith(
+                align: 'center',
+                vAlign: 'center',
+                offsetX: 0,
+                offsetY: 0,
+              ),
+            );
+            _toast('书名已水平与垂直居中');
+          },
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.center_focus_strong_rounded, size: 14),
+              SizedBox(width: 4),
+              Text('一键居中', style: TextStyle(fontSize: 11.5)),
+            ],
+          ),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1595,7 +1632,7 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
               onChanged: (v) => _update(_state.copyWith(direction: v)),
             ),
             const SizedBox(height: 12),
-            Text('对齐方式', style: TextStyle(color: p.muted, fontSize: 11.5)),
+            Text('水平对齐', style: TextStyle(color: p.muted, fontSize: 11.5)),
             const SizedBox(height: 6),
             StudioGlassSegments<String>(
               value: _state.align,
@@ -1606,6 +1643,19 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
                 ('right', '右对齐'),
               ],
               onChanged: (v) => _update(_state.copyWith(align: v)),
+            ),
+            const SizedBox(height: 12),
+            Text('纵向位置', style: TextStyle(color: p.muted, fontSize: 11.5)),
+            const SizedBox(height: 6),
+            StudioGlassSegments<String>(
+              value: _state.vAlign,
+              items: const [
+                ('auto', '默认'),
+                ('top', '偏上'),
+                ('center', '居中'),
+                ('bottom', '偏下'),
+              ],
+              onChanged: (v) => _update(_state.copyWith(vAlign: v)),
             ),
             const SizedBox(height: 12),
             Text('标题字重', style: TextStyle(color: p.muted, fontSize: 11.5)),
@@ -1634,6 +1684,71 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
               ],
               onChanged: (v) => _update(_state.copyWith(textEffect: v)),
             ),
+          ],
+        ),
+      ),
+      StudioSectionCard(
+        title: '文字背景与透明镂空',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            StudioSwitchRow(
+              label: '启用标题文字背景',
+              subtitle: '为主书名增加可调底色、圆角与透明度的铭牌底块',
+              value: _state.textBgEnabled,
+              onChanged: (v) => _update(
+                _state.copyWith(
+                  textBgEnabled: v,
+                  textTransparent: v ? _state.textTransparent : false,
+                ),
+              ),
+            ),
+            if (_state.textBgEnabled) ...[
+              const SizedBox(height: 10),
+              StudioSwitchRow(
+                label: '字体透明镂空',
+                subtitle: '开启后主书名变为透明镂空，直接透出封面底图或纸纹',
+                value: _state.textTransparent,
+                onChanged: (v) =>
+                    _update(_state.copyWith(textTransparent: v)),
+              ),
+              const SizedBox(height: 10),
+              StudioColorCell(
+                label: '文字背景色',
+                color: _state.textBgColor,
+                onChanged: (c) => _update(_state.copyWith(textBgColor: c)),
+              ),
+              const SizedBox(height: 10),
+              _buildAdaptiveSliderGrid([
+                StudioSliderRow(
+                  label: '背景不透明度',
+                  valueText: '${_state.textBgOpacity.round()}%',
+                  value: _state.textBgOpacity,
+                  min: 10,
+                  max: 100,
+                  onChanged: (v) =>
+                      _update(_state.copyWith(textBgOpacity: v)),
+                ),
+                StudioSliderRow(
+                  label: '背景内边距',
+                  valueText: '${_state.textBgPadding.round()} px',
+                  value: _state.textBgPadding,
+                  min: 8,
+                  max: 64,
+                  onChanged: (v) =>
+                      _update(_state.copyWith(textBgPadding: v)),
+                ),
+                StudioSliderRow(
+                  label: '背景圆角',
+                  valueText: '${_state.textBgRadius.round()} px',
+                  value: _state.textBgRadius,
+                  min: 0,
+                  max: 64,
+                  onChanged: (v) =>
+                      _update(_state.copyWith(textBgRadius: v)),
+                ),
+              ]),
+            ],
           ],
         ),
       ),
@@ -1995,6 +2110,14 @@ class _CoverStudioPageState extends State<CoverStudioPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            StudioSwitchRow(
+              label: '模板点缀细线',
+              subtitle: '显示或去掉各版式内置的点缀分割线与细框',
+              value: _state.accentLinesEnabled,
+              onChanged: (v) =>
+                  _update(_state.copyWith(accentLinesEnabled: v)),
+            ),
+            const SizedBox(height: 12),
             Text('封面外框装帧', style: TextStyle(color: p.muted, fontSize: 11.5)),
             const SizedBox(height: 6),
             StudioChipWrap<String>(

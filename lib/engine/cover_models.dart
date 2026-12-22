@@ -182,6 +182,48 @@ const kBuiltInFonts = <CoverFontOption>[
     fallback: ['Noto Sans CJK SC', 'PingFang SC', 'sans-serif'],
   ),
   CoverFontOption(
+    id: 'xuanzong',
+    name: '玄宗体 · 古典书法标题',
+    family: 'XuanZongTi',
+    fallback: ['CoverSerifSC', 'Noto Serif CJK SC', 'serif'],
+  ),
+  CoverFontOption(
+    id: 'eva_mingti',
+    name: 'EVA明体简体 · 锐利极粗明朝',
+    family: 'EVAMingTiSC',
+    fallback: ['CoverSerifSC', 'Noto Serif CJK SC', 'serif'],
+  ),
+  CoverFontOption(
+    id: 'yunfeng_hanchan',
+    name: '云峰寒蝉体 · 飘逸行楷手书',
+    family: 'YunFengHanChan',
+    fallback: ['CoverSerifSC', 'Noto Serif CJK SC', 'serif'],
+  ),
+  CoverFontOption(
+    id: 'bailu_tongtong',
+    name: '白路彤彤手写体 · 温润手写随笔',
+    family: 'BaiLuTongTong',
+    fallback: ['CoverSerifSC', 'Noto Sans CJK SC', 'sans-serif'],
+  ),
+  CoverFontOption(
+    id: 'xiangcui_jixue',
+    name: '香萃积雪宋 · 清雅文学宋体',
+    family: 'XiangCuiJiXueSong',
+    fallback: ['CoverSerifSC', 'Noto Serif CJK SC', 'serif'],
+  ),
+  CoverFontOption(
+    id: 'genryumin_el',
+    name: '源流明体细 · 纤雅极细明朝',
+    family: 'GenRyuMinTWEL',
+    fallback: ['CoverSerifSC', 'Noto Serif CJK SC', 'serif'],
+  ),
+  CoverFontOption(
+    id: 'genryumin_b',
+    name: '源流明体粗 · 厚重典藏明朝',
+    family: 'GenRyuMinTWB',
+    fallback: ['CoverSerifSC', 'Noto Serif CJK SC', 'serif'],
+  ),
+  CoverFontOption(
     id: 'system_sans',
     name: '极简黑 · 系统无衬线',
     family: 'sans-serif',
@@ -555,6 +597,7 @@ class CoverState {
     this.subFont = 'songti',
     this.direction = 'auto',
     this.align = 'auto',
+    this.vAlign = 'auto',
     this.titleSize = 112,
     this.subSize = 30,
     this.letterSpacing = 10,
@@ -563,6 +606,13 @@ class CoverState {
     this.offsetX = 0,
     this.offsetY = 0,
     this.textEffect = 'none',
+    this.textBgEnabled = false,
+    this.textBgColor = const Color(0xFFFAF7F2),
+    this.textBgOpacity = 92,
+    this.textBgPadding = 24,
+    this.textBgRadius = 10,
+    this.textTransparent = false,
+    this.accentLinesEnabled = true,
     this.imagePath = '',
     this.imageName = '',
     this.imageFit = 'auto',
@@ -613,6 +663,7 @@ class CoverState {
   final String subFont;
   final String direction;
   final String align;
+  final String vAlign;
   final double titleSize;
   final double subSize;
   final double letterSpacing;
@@ -621,6 +672,13 @@ class CoverState {
   final double offsetX;
   final double offsetY;
   final String textEffect;
+  final bool textBgEnabled;
+  final Color textBgColor;
+  final double textBgOpacity;
+  final double textBgPadding;
+  final double textBgRadius;
+  final bool textTransparent;
+  final bool accentLinesEnabled;
   final String imagePath;
   final String imageName;
   final String imageFit;
@@ -673,6 +731,7 @@ class CoverState {
     String? subFont,
     String? direction,
     String? align,
+    String? vAlign,
     double? titleSize,
     double? subSize,
     double? letterSpacing,
@@ -681,6 +740,13 @@ class CoverState {
     double? offsetX,
     double? offsetY,
     String? textEffect,
+    bool? textBgEnabled,
+    Color? textBgColor,
+    double? textBgOpacity,
+    double? textBgPadding,
+    double? textBgRadius,
+    bool? textTransparent,
+    bool? accentLinesEnabled,
     String? imagePath,
     String? imageName,
     String? imageFit,
@@ -730,6 +796,7 @@ class CoverState {
     subFont: subFont ?? this.subFont,
     direction: direction ?? this.direction,
     align: align ?? this.align,
+    vAlign: vAlign ?? this.vAlign,
     titleSize: titleSize ?? this.titleSize,
     subSize: subSize ?? this.subSize,
     letterSpacing: letterSpacing ?? this.letterSpacing,
@@ -738,6 +805,13 @@ class CoverState {
     offsetX: offsetX ?? this.offsetX,
     offsetY: offsetY ?? this.offsetY,
     textEffect: textEffect ?? this.textEffect,
+    textBgEnabled: textBgEnabled ?? this.textBgEnabled,
+    textBgColor: textBgColor ?? this.textBgColor,
+    textBgOpacity: textBgOpacity ?? this.textBgOpacity,
+    textBgPadding: textBgPadding ?? this.textBgPadding,
+    textBgRadius: textBgRadius ?? this.textBgRadius,
+    textTransparent: textTransparent ?? this.textTransparent,
+    accentLinesEnabled: accentLinesEnabled ?? this.accentLinesEnabled,
     imagePath: imagePath ?? this.imagePath,
     imageName: imageName ?? this.imageName,
     imageFit: imageFit ?? this.imageFit,
@@ -771,6 +845,11 @@ class CoverState {
     subtext: p.subtext,
     bandBg: p.bandBg,
     bandTextColor: p.bandText,
+    textBgColor: textBgEnabled
+        ? textBgColor
+        : (p.text.computeLuminance() < 0.34
+            ? const Color(0xFFFAF7F2)
+            : const Color(0xFF15171B)),
   );
 
   CoverState applyTemplate(CoverTemplate tpl) {
@@ -785,6 +864,7 @@ class CoverState {
       subFont: d.subFont,
       direction: 'auto',
       align: 'auto',
+      vAlign: 'auto',
       texture: d.texture,
       sealEnabled: d.sealEnabled,
       frame: d.frame,
@@ -846,6 +926,7 @@ class CoverState {
     'subFont': subFont,
     'direction': direction,
     'align': align,
+    'vAlign': vAlign,
     'titleSize': titleSize,
     'subSize': subSize,
     'letterSpacing': letterSpacing,
@@ -854,6 +935,13 @@ class CoverState {
     'offsetX': offsetX,
     'offsetY': offsetY,
     'textEffect': textEffect,
+    'textBgEnabled': textBgEnabled,
+    'textBgColor': textBgColor.toARGB32(),
+    'textBgOpacity': textBgOpacity,
+    'textBgPadding': textBgPadding,
+    'textBgRadius': textBgRadius,
+    'textTransparent': textTransparent,
+    'accentLinesEnabled': accentLinesEnabled,
     'imageFit': imageFit,
     'imgRadius': imgRadius,
     'imgFilter': imgFilter,
@@ -901,6 +989,7 @@ class CoverState {
       subFont: j['subFont'] as String? ?? subFont,
       direction: j['direction'] as String? ?? direction,
       align: j['align'] as String? ?? align,
+      vAlign: j['vAlign'] as String? ?? vAlign,
       titleSize: numVal('titleSize', titleSize),
       subSize: numVal('subSize', subSize),
       letterSpacing: numVal('letterSpacing', letterSpacing),
@@ -909,6 +998,14 @@ class CoverState {
       offsetX: numVal('offsetX', offsetX),
       offsetY: numVal('offsetY', offsetY),
       textEffect: j['textEffect'] as String? ?? textEffect,
+      textBgEnabled: j['textBgEnabled'] as bool? ?? textBgEnabled,
+      textBgColor: color('textBgColor', textBgColor),
+      textBgOpacity: numVal('textBgOpacity', textBgOpacity),
+      textBgPadding: numVal('textBgPadding', textBgPadding),
+      textBgRadius: numVal('textBgRadius', textBgRadius),
+      textTransparent: j['textTransparent'] as bool? ?? textTransparent,
+      accentLinesEnabled:
+          j['accentLinesEnabled'] as bool? ?? accentLinesEnabled,
       imageFit: j['imageFit'] as String? ?? imageFit,
       imgRadius: numVal('imgRadius', imgRadius),
       imgFilter: j['imgFilter'] as String? ?? imgFilter,

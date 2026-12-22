@@ -496,21 +496,31 @@ class StudioColorCell extends StatelessWidget {
     required this.label,
     required this.color,
     required this.onChanged,
+    this.allowTransparent = false,
+    this.isTransparent = false,
+    this.onTransparentChanged,
   });
 
   final String label;
   final Color color;
   final ValueChanged<Color> onChanged;
+  final bool allowTransparent;
+  final bool isTransparent;
+  final ValueChanged<bool>? onTransparentChanged;
 
   @override
   Widget build(BuildContext context) {
     final p = StudioPalette.of(context);
+    final showTransparent = allowTransparent && isTransparent;
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () => showStudioColorPicker(
         context: context,
         title: label,
         initial: color,
+        allowTransparent: allowTransparent,
+        initialTransparent: showTransparent,
+        onTransparentChanged: onTransparentChanged,
         onSelected: onChanged,
       ),
       child: Container(
@@ -522,18 +532,29 @@ class StudioColorCell extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: p.ink.withValues(alpha: 0.18),
-                  width: 1,
+            if (showTransparent)
+              ClipOval(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CustomPaint(
+                    painter: _CheckerboardPainter(isDark: p.isDark),
+                  ),
+                ),
+              )
+            else
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: p.ink.withValues(alpha: 0.18),
+                    width: 1,
+                  ),
                 ),
               ),
-            ),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -550,7 +571,7 @@ class StudioColorCell extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    _hexOf(color),
+                    showTransparent ? '透明镂空' : _hexOf(color),
                     style: TextStyle(
                       color: p.muted,
                       fontSize: 10,
@@ -565,6 +586,38 @@ class StudioColorCell extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CheckerboardPainter extends CustomPainter {
+  const _CheckerboardPainter({required this.isDark});
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c1 = Paint()
+      ..color = isDark ? const Color(0xFF3A3D45) : const Color(0xFFD5D8E0);
+    final c2 = Paint()
+      ..color = isDark ? const Color(0xFF1E2025) : const Color(0xFFFFFFFF);
+    const cell = 5.5;
+    for (double y = 0; y < size.height; y += cell) {
+      for (double x = 0; x < size.width; x += cell) {
+        final odd = (((x / cell).floor() + (y / cell).floor()) & 1) == 1;
+        canvas.drawRect(Rect.fromLTWH(x, y, cell, cell), odd ? c1 : c2);
+      }
+    }
+    canvas.drawCircle(
+      size.center(Offset.zero),
+      math.min(size.width, size.height) / 2 - 0.5,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = (isDark ? Colors.white : Colors.black).withValues(alpha: 0.2),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CheckerboardPainter oldDelegate) =>
+      oldDelegate.isDark != isDark;
 }
 
 String _hexOf(Color c) {
@@ -689,6 +742,9 @@ Future<void> showStudioColorPicker({
   required String title,
   required Color initial,
   required ValueChanged<Color> onSelected,
+  bool allowTransparent = false,
+  bool initialTransparent = false,
+  ValueChanged<bool>? onTransparentChanged,
 }) {
   final hexController = TextEditingController(text: _hexOf(initial));
   final extraSwatches = <Color>[
@@ -708,24 +764,118 @@ Future<void> showStudioColorPicker({
     title: '选择 $title',
     builder: (ctx) {
       var current = initial;
+      var transparent = allowTransparent && initialTransparent;
       return StatefulBuilder(
         builder: (ctx, setModalState) {
           final p = StudioPalette.of(ctx);
           final hsv = HSVColor.fromColor(current);
+          void selectColor(Color next) {
+            setModalState(() {
+              transparent = false;
+              current = next;
+              hexController.text = _hexOf(next);
+            });
+            onTransparentChanged?.call(false);
+            onSelected(next);
+          }
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
+              if (allowTransparent) ...[
+                InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    final next = !transparent;
+                    setModalState(() => transparent = next);
+                    onTransparentChanged?.call(next);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
-                      color: current,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: p.outline),
+                      color: transparent ? p.accent : p.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: transparent ? p.accent : p.outline,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        ClipOval(
+                          child: SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CustomPaint(
+                              painter: _CheckerboardPainter(isDark: p.isDark),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '透明镂空色',
+                                style: TextStyle(
+                                  color: transparent ? p.accentFg : p.ink,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                '穿透文字背景，露出底层封面图像或纸纹',
+                                style: TextStyle(
+                                  color: transparent
+                                      ? p.accentFg.withValues(alpha: 0.78)
+                                      : p.muted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          transparent
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          size: 18,
+                          color: transparent ? p.accentFg : p.muted,
+                        ),
+                      ],
                     ),
                   ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              Row(
+                children: [
+                  if (transparent)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: CustomPaint(
+                          painter: _CheckerboardPainter(isDark: p.isDark),
+                        ),
+                      ),
+                    )
+                  else
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: current,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.outline),
+                      ),
+                    ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: TextField(
@@ -758,9 +908,7 @@ Future<void> showStudioColorPicker({
                         if (cleaned.length == 6) {
                           final parsed = int.tryParse(cleaned, radix: 16);
                           if (parsed != null) {
-                            final next = Color(0xFF000000 | parsed);
-                            setModalState(() => current = next);
-                            onSelected(next);
+                            selectColor(Color(0xFF000000 | parsed));
                           }
                         }
                       },
@@ -777,11 +925,7 @@ Future<void> showStudioColorPicker({
                     GestureDetector(
                       onTap: () {
                         HapticFeedback.selectionClick();
-                        setModalState(() {
-                          current = swatch;
-                          hexController.text = _hexOf(swatch);
-                        });
-                        onSelected(swatch);
+                        selectColor(swatch);
                       },
                       child: Container(
                         width: 34,
@@ -790,10 +934,12 @@ Future<void> showStudioColorPicker({
                           color: swatch,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: swatch.toARGB32() == current.toARGB32()
+                            color: !transparent &&
+                                    swatch.toARGB32() == current.toARGB32()
                                 ? p.ink
                                 : p.outline,
-                            width: swatch.toARGB32() == current.toARGB32()
+                            width: !transparent &&
+                                    swatch.toARGB32() == current.toARGB32()
                                 ? 2.4
                                 : 1,
                           ),
@@ -809,14 +955,7 @@ Future<void> showStudioColorPicker({
                 value: hsv.hue,
                 min: 0,
                 max: 360,
-                onChanged: (v) {
-                  final next = hsv.withHue(v).toColor();
-                  setModalState(() {
-                    current = next;
-                    hexController.text = _hexOf(next);
-                  });
-                  onSelected(next);
-                },
+                onChanged: (v) => selectColor(hsv.withHue(v).toColor()),
               ),
               StudioSliderRow(
                 label: '饱和度',
@@ -824,14 +963,7 @@ Future<void> showStudioColorPicker({
                 value: hsv.saturation,
                 min: 0,
                 max: 1,
-                onChanged: (v) {
-                  final next = hsv.withSaturation(v).toColor();
-                  setModalState(() {
-                    current = next;
-                    hexController.text = _hexOf(next);
-                  });
-                  onSelected(next);
-                },
+                onChanged: (v) => selectColor(hsv.withSaturation(v).toColor()),
               ),
               StudioSliderRow(
                 label: '明度',
@@ -839,14 +971,7 @@ Future<void> showStudioColorPicker({
                 value: hsv.value,
                 min: 0,
                 max: 1,
-                onChanged: (v) {
-                  final next = hsv.withValue(v).toColor();
-                  setModalState(() {
-                    current = next;
-                    hexController.text = _hexOf(next);
-                  });
-                  onSelected(next);
-                },
+                onChanged: (v) => selectColor(hsv.withValue(v).toColor()),
               ),
             ],
           );
